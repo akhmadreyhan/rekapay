@@ -1,42 +1,51 @@
 # Rekapay
 
-Aplikasi Android untuk melihat saldo enam akun di satu tempat dan membayar QRIS lewat salah satunya. Akunnya GoPay, ShopeePay, DANA, BRImo, Livin' by Mandiri, dan BYOND by BSI.
+Aplikasi Android untuk melihat saldo GoPay, ShopeePay, DANA, BRImo, Livin', dan BYOND di satu layar, lalu membayar QRIS lewat salah satunya.
 
-Rekapay tidak tersambung ke bank. Kamu mengisi saldo awal, lalu Rekapay menghitung sisanya dari transaksi yang kamu catat.
+<p>
+<img src="gambar/beranda.png" width="24%" alt="Beranda dengan saldo enam akun">
+<img src="gambar/bayar.png" width="24%" alt="Mengetik nominal dan memilih akun untuk membayar QRIS">
+<img src="gambar/selesai.png" width="24%" alt="Menandai pembayaran selesai atau batal">
+<img src="gambar/samakan.png" width="24%" alt="Menyamakan catatan dengan saldo asli">
+</p>
 
-## Yang sudah bisa
+Saldo di gambar hanya contoh.
 
-1. Melihat saldo tiap akun dan jumlah semuanya.
-2. Membayar QRIS. Ketik nominal, pilih akun, lalu bayar di aplikasi yang terbuka. Setelah kembali ke Rekapay, tekan Selesai dan saldonya berkurang.
-3. Mencatat uang masuk.
-4. Menyamakan catatan dengan saldo asli. Uang yang hilang tanpa catatan masuk ke Tidak tercatat.
-5. Menyembunyikan semua nominal dengan tombol mata.
+Aplikasi ini dibuat untuk dipakai sendiri, supaya mengecek saldo tidak perlu membuka enam aplikasi satu per satu. Angkanya hasil hitungan: kamu mengisi saldo awal tiap akun, lalu Rekapay menguranginya setiap kali kamu membayar. Karena saldo asli di bank tidak bisa dibaca, catatannya bisa meleset. Kalau itu terjadi, ketik saldo yang benar di halaman akunnya dan selisihnya ikut tercatat.
 
-## Yang belum
+## Cara pakai
 
-1. Mencatat transaksi dari bukti bayar yang dibagikan ke Rekapay.
-2. Rekap pengeluaran bulanan per kelompok.
+1. Isi saldo awal. Akun yang belum sempat diisi boleh dilewati.
+2. Tekan Bayar QRIS, ketik nominalnya, lalu pilih akunnya.
+3. Bayar seperti biasa di aplikasi yang terbuka.
+4. Kembali ke Rekapay dan tekan Selesai, atau Batalkan kalau tidak jadi bayar.
+
+Saldonya baru berkurang setelah Selesai ditekan. Kalau layarmu bisa dilihat orang lain, tekan tombol mata untuk memburamkan nominal.
+
+## Yang belum bisa
+
+Uang masuk, transfer, dan isi ulang belum bisa dicatat, jadi sesudahnya saldo akun itu perlu disamakan dulu. Rencananya, bukti transaksi cukup dibagikan ke Rekapay, dan setelah itu baru dibuat rekap pengeluaran bulanan.
 
 ## Data
 
-Semua catatan hanya ada di HP. Rekapay tidak punya izin internet dan tidak pernah meminta PIN, kata sandi, atau OTP.
+Rekapay tidak punya izin internet, jadi semua catatan tinggal di HP. PIN, kata sandi, dan OTP tidak pernah diminta.
 
-Catatannya tidak punya cadangan. Kalau aplikasinya dihapus, catatannya ikut hilang.
+Catatannya tidak dicadangkan. Kalau aplikasinya dihapus, semua catatan ikut hilang.
 
-## Compile
+## Compile sendiri
 
-Butuh JDK 21, Android SDK 37, dan HP arm64 dengan Android 13 ke atas.
+Kamu butuh JDK 21 dan Android SDK 37. Untuk memasangnya, HP harus arm64 dengan Android 13 ke atas.
 
 ```
+git clone https://github.com/akhmadreyhan/rekapay.git
+cd rekapay
 ./gradlew :app:assembleDebug
 ```
 
-Hasilnya ada di `app/build/outputs/apk/debug`.
-
-Menjalankan tes:
+Hasilnya ada di `app/build/outputs/apk/debug`. Untuk menjalankan semua tes:
 
 ```
 ./gradlew :inti:test :app:testDebugUnitTest
 ```
 
-Dibuat dengan Kotlin dan Jetpack Compose. Hitungan saldo ada di folder `inti`, tampilannya di folder `app`.
+Rekapay ditulis dengan Kotlin dan Jetpack Compose. Folder `inti` berisi hitungan saldo dan bisa dites tanpa Android, sedangkan `app` berisi tampilannya.
