@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="nama_app">Saldo</string>
+    <string name="nama_app">Rekapay</string>
     <color name="latar">#F8F8FA</color>
+    <color name="ikon_latar">#0B0C09</color>
     <color name="air">#2C40FA</color>
     <style name="Tema.Saldo" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/latar</item>

@@ -25,7 +25,7 @@
         android:allowBackup="false"
         android:dataExtractionRules="@xml/aturan_cadangan"
         android:fullBackupContent="false"
-        android:icon="@drawable/ikon"
+        android:icon="@mipmap/ikon"
         android:label="@string/nama_app"
         android:supportsRtl="false"
         android:theme="@style/Tema.Saldo">
