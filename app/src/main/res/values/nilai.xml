@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nama_app">Saldo</string>
+    <color name="latar">#F8F8FA</color>
+    <color name="air">#2C40FA</color>
+    <style name="Tema.Saldo" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/latar</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowSplashScreenBackground">@color/latar</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/tetes</item>
+        <item name="android:windowSplashScreenBehavior">icon_preferred</item>
+    </style>
+</resources>

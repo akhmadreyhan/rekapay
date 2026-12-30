@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="latar">#080908</color>
+    <color name="air">#C8F233</color>
+    <style name="Tema.Saldo" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/latar</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">@color/latar</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/tetes</item>
+        <item name="android:windowSplashScreenBehavior">icon_preferred</item>
+    </style>
+</resources>

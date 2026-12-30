@@ -1,0 +1,34 @@
+// Membuat resources/tampil.json: semua kalimat layar tahap 1 seperti yang dihasilkan logic.js dan nilai.js dari desain,
+// untuk dicocokkan dengan Tampil.kt. Yang sengaja berbeda (PRD 1.4 dan temuan B1, B2) tidak ikut ditulis.
+// Jalankan: node buat-tampil.mjs
+process.env.TZ = 'Asia/Jakarta';
+import fs from 'node:fs';
+const baca = (f) => fs.readFileSync(new URL('../../../../desain-final/sumber/' + f, import.meta.url), 'utf8');
+globalThis.window = {};
+class DCLogic { constructor(p) { this.props = p || {}; } setState(u) { this.state = { ...this.state, ...(typeof u === 'function' ? u(this.state, this.props) : u) }; } }
+const { Component, SEKARANG, MENIT } = new Function('DCLogic', ['mesin.js', 'logic.js', 'nilai.js'].map(baca).join('\n') + '\nreturn { Component, SEKARANG, MENIT };')(DCLogic);
+
+const LAMBANG = (b) => (/^M14 4L4/.test(b.ikon) ? 'MASUK' : /^M3 6/.test(b.ikon) ? 'PINDAH' : /^M4 14/.test(b.ikon) ? 'KELUAR' : 'SAMA'), pil = (L) => L.map((k) => [k.nama, k.tekan === 'true']);
+const isi = {
+  beranda: (v) => ({ sapa: v.dm.sapa, sebutSapa: v.dm.sebutSapa, judul: v.judulSaldo, total: v.biasa ? v.br.total : null, menunggu: v.br.antre.map((t) => ['Menunggu, ' + t.uang, t.ket, t.sebut]), kartu: v.br.baris.map((a) => [a.nama, a.saldo, a.kapanSaja, a.perlu, a.sebut]), keluar: v.adaLari ? v.br.keluar : null, pesan: v.pesan || null }),
+  bayar: (v) => ({ nominal: v.hurufNominal.map((h) => h.c).join(''), kosong: v.kelasNominal === 'pudar', petunjuk: [v.by.petunjuk1, v.by.petunjuk2], ubin: v.by.ubin.map((a) => [a.nama, a.saldo, a.tanda || null, a.mati, a.sebutBayar]) }),
+  transaksi: (v) => ({ status: v.judulTx, nominal: v.txNominal, toko: v.txToko, saran: v.adaSaran ? v.tr.saran.map((t) => [t.nama, t.kel]) : [], sisa: v.diNunggu ? [v.sisa, v.ketSisa] : null, waktu: v.bukanNunggu ? [v.labelWaktu, v.waktuTx, v.ketWaktu] : null, akun: v.txAkun, saldo: [v.tr.dulu ? v.tr.uangDulu : null, v.tr.uangNanti], pilihAkun: v.pilihAkun ? pil(v.tr.akunPilih) : null,
+    kelompok: v.adaKel ? { ket: v.ketKel, utama: pil(v.kelUtama), lain: v.semuaKel ? pil(v.kelLain) : null, semua: [v.labelSemua, v.kelasSemua === 'pilihan ya'] } : null, tombol: v.diNunggu ? ['Batalkan', v.labelSelesai, v.txMati] : [v.labelBalik, 'Beres', false], hapus: v.bukanNunggu ? v.labelHapus : null }),
+  akun: (v, s) => { const k = v.br.dek.find((q) => q.id === s.akunId); return { saldo: k.uangBuka, ket: k.ketBuka, perlu: k.perlu, riwayat: v.ak.grup.map((g) => [g.hari, g.isi.map((b) => [b.judul, b.ket, b.uang, b.jam, LAMBANG(b), /nunggu/.test(b.lambang), b.kelasUang === 'coret', b.sebut])]), sepi: v.takIsi, tombol: v.labelSamakan, pesan: v.pesan || null }; },
+  samakan: (v, s) => { const k = v.br.dek.find((q) => q.id === s.akunId); return { judul: v.judulSamakan, kartu: [k.kapanSaja, k.saldo], tahan: v.tahan ? v.sm.antre.map((t) => ['Menunggu, ' + t.uang, t.toko + ', ' + t.jam, t.sebut]) : null, tanya: v.tanyaSamakan, angka: v.hurufIsi.map((h) => h.c).join(''), kosong: v.kelasIsi === 'pudar', awal: v.iniAwal ? v.ketAwal : null, selisih: v.bukanAwal ? [v.ketBeda, v.beda, / pas$/.test(v.kelasSamakan)] : null, tombol: [v.labelIsi, v.isiMati], lewati: v.lewati, hapus: v.bisaHapus ? v.labelHapus : null }; },
+  kenalan: (v) => { const k = v.kn; return { judul: k.judul, tanya: k.dua ? [k.depan, k.ujung] : [k.depan], kembali: k.adaMundur ? k.sebutMundur : null, semua: k.adaLewati, nama: k.nama, petunjuk: k.petunjukNama, umur: [k.umur, k.sebutUmur, k.umurKini, !!k.gayaRoda], kerja: [k.kerja, k.sebutKerja, k.tulisKerja ? k.kerjaTulis : null], pilihan: k.diUmur || k.diNama ? [] : pil(k.pilihan), kiri: [k.kiri, k.sebutKiri, k.kiriMati], utama: [k.tombol, k.mati], ikon: k.adaPanah ? 'panah' : k.adaCentang ? 'centang' : null }; },
+};
+const potret = (nama, a) => { const s = a.state, v = a.renderVals(), d = s.d; return { nama, kini: SEKARANG + s.tik * MENIT, seq: d.seq, ingat: d.ingat, tx: d.tx.map((x) => [x.id, x.t, x.akun, x.n, x.jenis, x.status, x.ke || null, x.admin, x.kel, x.kelTebak, x.toko || '']), sama: d.sama.map((q) => [q.id, q.akun, q.t, q.angka, q.tx || null]),
+  aku: s.aku, tempat: { layar: s.layar, akun: s.akunId, txId: s.txId, samaId: s.samaId, berurut: s.berurut || null, nominal: s.amt, angka: s.isi, sisa: s.sisa, langkah: s.langkah, ubah: !!s.ubahAku, tulis: !!s.tulis, ketik: !!s.ketik, pilihAkun: !!s.pilihAkun, semuaKel: !!s.semuaKel, yakin: !!s.yakin, gagal: s.gagal || null, pesan: s.pesan, sapaKe: s.sapaKe || 0 }, isi: isi[s.layar](v, s) }; };
+const buat = (k, ubah) => { const a = new Component({ keadaan: k }); if (ubah) a.setState(ubah); return a; }, hasil = [];
+for (const [apa, R] of Object.entries({ kenalan: ['', 'isi', 'umur', 'kerja', 'tulis', 'ubah', 'ubahkosong', 'ubahkerja'], beranda: ['', 'menunggu', 'kemarin', 'lama', 'antri', 'belum', 'minus', 'pertama', 'dilewati', 'tanpanama', 'pesan'], bayar: ['', 'nol', 'kurang', 'belum', 'takada'], transaksi: ['', 'ketik', 'kenal', 'semua', 'akun', 'belum', 'sisa', 'selesai', 'batal', 'lama'], akun: ['', 'menunggu', 'kosong', 'belum', 'minus', 'brimo'], samakan: ['', 'kurang', 'lebih', 'pas', 'awal', 'pertama', 'menunggu', 'betulkan', 'awallama'], uji: ['beranda', 'pesan', 'enam', 'dua', 'transaksi', 'akun', 'samakan', 'bayar'] })) for (const r of R) hasil.push(potret(r ? apa + ':' + r : apa, buat(r ? apa + ':' + r : apa)));
+// tiap akun, tiap penyamaan, dan tiap transaksi belanja di data contoh
+const c = buat('beranda').state.d;
+for (const id of ['gopay', 'shopee', 'dana', 'brimo', 'livin', 'bsi']) { hasil.push(potret('akun ' + id, buat('akun', { akunId: id }))); hasil.push(potret('samakan ' + id, buat('samakan', { akunId: id, isi: '123456' }))); }
+for (const q of c.sama) for (const isi of ['', String(q.angka), String(q.angka + 5000)]) hasil.push(potret('betulkan ' + q.id + ' ' + isi, buat('samakan', { akunId: q.akun, samaId: q.id, isi })));
+for (const x of c.tx.filter((q) => q.jenis === 'belanja')) hasil.push(potret('transaksi ' + x.id, buat('transaksi', { txId: x.id, yakin: x.id % 2 === 0 })));
+for (const isi of ['0', '5000', '140000', '200000']) { hasil.push(potret('sisa ' + isi, buat('transaksi', { sisa: isi }))); hasil.push(potret('sisa saldo awal ' + isi, buat('transaksi:belum', { sisa: isi }))); }
+for (const kata of ['k', 'bu', 'BU ', 'warung bu sri', 'pak', 'xyz', '']) { const a = buat('transaksi:ketik'); a.renderVals().ubahToko({ target: { value: kata } }); hasil.push(potret('ketik ' + kata, a)); }
+const sapa = []; for (const nama of ['Rara', '']) for (let jam = 0; jam < 24; jam++) for (let ke = 0; ke < 7; ke++) { const a = buat('beranda'); a.setState({ jamSapa: jam, sapaKe: ke, aku: { ...a.state.aku, nama } }); sapa.push([nama, jam, ke, a.renderVals().dm.sapa]); }
+fs.writeFileSync(new URL('./resources/tampil.json', import.meta.url), JSON.stringify({ zona: 'Asia/Jakarta', sapa, keadaan: hasil }).replaceAll('},{"nama"', '},\n{"nama"') + '\n');
+console.log(hasil.length, 'keadaan,', sapa.length, 'sapaan');

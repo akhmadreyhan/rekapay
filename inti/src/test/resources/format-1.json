@@ -1,0 +1,12 @@
+{"versi":1,"catatan":{"nomor":7,"tx":[
+{"id":3,"t":1798336800000,"akun":"gopay","n":10000,"status":"selesai","toko":"Warung Bu Sri","kel":"makan"},
+{"id":5,"t":1798340400000,"akun":"dana","n":25000,"jenis":"belanja","status":"selesai","urut":1798340500000},
+{"id":7,"t":1798344000000,"akun":"bsi","n":5000}],
+"sama":[
+{"id":1,"akun":"gopay","t":1798333200000,"angka":150000},
+{"id":2,"akun":"dana","t":1798333200001,"angka":80000},
+{"id":4,"akun":"gopay","t":1798337100000,"angka":140000,"tx":3},
+{"id":6,"akun":"dana","t":1798340500000,"angka":80000}],
+"ingat":{"warung bu sri":"makan"}},
+"aku":{"nama":"Rara","umur":25,"kerja":"PNS"},
+"kenalan":{"selesai":true}}

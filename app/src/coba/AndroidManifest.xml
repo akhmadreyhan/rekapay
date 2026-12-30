@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <!-- Ikon kedua, cuma ada di APK coba. -->
+        <activity
+            android:name=".coba.CobaActivity"
+            android:exported="true"
+            android:label="@string/nama_uji"
+            android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            android:taskAffinity="id.pribadi.catatuang.ujigerak"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

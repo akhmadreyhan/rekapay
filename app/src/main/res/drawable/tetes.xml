@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Layar pembuka. Bentuknya sama dengan JALUR_TETES di Pembuka.kt, dijaga PembukaTest. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp"
+    android:height="288dp"
+    android:viewportWidth="288"
+    android:viewportHeight="288">
+    <path android:fillColor="@color/air" android:pathData="M140.6,102.2C142,98.9 146,98.9 147.4,102.2C153.5,117.5 174,131 174,154A30,30 0 0 1 114,154C114,131 134.5,117.5 140.6,102.2Z" />
+</vector>
