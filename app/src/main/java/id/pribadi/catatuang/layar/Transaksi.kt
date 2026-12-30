@@ -1,8 +1,6 @@
 package id.pribadi.catatuang.layar
 
-import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -17,10 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -34,52 +29,29 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.toRect
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import id.pribadi.catatuang.inti.SAMAR
 import id.pribadi.catatuang.inti.sebutSamar
 import id.pribadi.catatuang.Kendali
 import id.pribadi.catatuang.inti.Aksi
 import id.pribadi.catatuang.inti.Keadaan
-import id.pribadi.catatuang.inti.Layar
 import id.pribadi.catatuang.inti.MAKS_TOKO
 import id.pribadi.catatuang.inti.Status
 import id.pribadi.catatuang.inti.TampilSaran
-import id.pribadi.catatuang.inti.TampilTanya
 import id.pribadi.catatuang.inti.TampilTransaksi
 import id.pribadi.catatuang.inti.nilaiUang
-import id.pribadi.catatuang.inti.tampilUang
 import id.pribadi.catatuang.rupa.AngkaGulir
 import id.pribadi.catatuang.rupa.BarisPutih
 import id.pribadi.catatuang.rupa.BayanganAlas
@@ -95,7 +67,6 @@ import id.pribadi.catatuang.rupa.LetakAir
 import id.pribadi.catatuang.rupa.LocalAdegan
 import id.pribadi.catatuang.rupa.LocalWarna
 import id.pribadi.catatuang.rupa.Masuk
-import id.pribadi.catatuang.rupa.PilPutih
 import id.pribadi.catatuang.rupa.RataAngka
 import id.pribadi.catatuang.rupa.Sisi
 import id.pribadi.catatuang.rupa.TitikAkun
@@ -113,23 +84,15 @@ import id.pribadi.catatuang.rupa.benda
 import id.pribadi.catatuang.rupa.campurWarna
 import id.pribadi.catatuang.rupa.di
 import id.pribadi.catatuang.rupa.huruf
-import id.pribadi.catatuang.rupa.hurufAngkaBesar
 import id.pribadi.catatuang.rupa.ingatTekan
 import id.pribadi.catatuang.rupa.kaca
-import id.pribadi.catatuang.rupa.kenyal
 import id.pribadi.catatuang.rupa.ketuk
-import id.pribadi.catatuang.rupa.lebarAngka
 import id.pribadi.catatuang.rupa.paletUntuk
 import id.pribadi.catatuang.rupa.pegasCompose
-import id.pribadi.catatuang.rupa.pudar
 import id.pribadi.catatuang.rupa.pudarLapis
-import id.pribadi.catatuang.rupa.ukuranAngka
-import kotlin.math.ceil
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlinx.coroutines.delay
 import id.pribadi.catatuang.inti.Ketukan as Jenis
-import id.pribadi.catatuang.inti.Pilihan as IsiPilihan
 import id.pribadi.catatuang.rupa.Pilihan as TombolPilihan
 
 // Yang diketik di atas kertas, yang ditekan di atas air. Angka letaknya dari nilai.js dan gaya.css.
@@ -137,20 +100,14 @@ import id.pribadi.catatuang.rupa.Pilihan as TombolPilihan
 private val SALDO = huruf(15f, 500, -.01f, 19f, angka = true)
 private val SALDO_TEBAL = huruf(15f, 600, -.01f, 19f, angka = true)
 private val JUDUL_KELOMPOK = huruf(15f, 600, -.015f, 19f)
-private val TANYA = huruf(14f, 600, -.015f, 20f)
-private val PILIHAN_RAPAT = huruf(14f, 600, -.015f, 16f, rata = TextAlign.Center).copy(lineBreak = LineBreak.Heading) // text-wrap: balance
 private val SARAN = huruf(16f, 500, -.015f)
 private val SARAN_KELOMPOK = huruf(14f, 400, -.017f)
 private val WAKTU = huruf(16f, 500, -.015f)
-private val PUTAR_PANAH = CubicBezierEasing(.3f, 1.5f, .5f, 1f)
 
 private const val TINGGI_ISIAN = 124f
 private const val TINGGI_SARAN = 48f
 private const val AIR_BIASA = 567f // puncak ombak belakang waktu airnya di 589: kelompok kelihatan, tidak ada daftar yang dibuka
-private const val AIR_PAPAN = 799f // selagi papan ketik terbuka, yang di atas air tinggal kedua tombol bawah
-private const val SELA_AIR = 10f // kertasnya tidak boleh menempel di puncak ombak
 private const val SARAN_MAKS = 3
-private const val TANYA_TERGULIR = 131f // dua baris dan separuh baris ketiga, supaya kelihatan bisa digulir
 
 // ---- letak
 
@@ -159,7 +116,7 @@ private fun tinggiAkun(t: TampilTransaksi) = if (t.pilihanAkun != null) 184f els
 private fun tinggiTengah(t: TampilTransaksi): Float {
     val tanya = t.tanya
     return when {
-        tanya != null -> tinggiKalimat(tanya) + tinggiJawaban(tanya)
+        tanya != null -> tinggiTanya(tanya)
         !t.adaKelompok -> 0f
         t.kelompokLain != null -> 212f
         else -> 104f
@@ -177,11 +134,6 @@ internal fun airTransaksi(t: TampilTransaksi, ukur: Ukur, papanDp: Float = 0f): 
     return ukurDiAtasPapan(ukur, papanDp)?.air(AIR_PAPAN, jangkau = jangkau) ?: ukur.air(atasAir(t), jangkau = jangkau)
 }
 
-// Dikira-kira dari jumlah hurufnya, karena tepi air harus tahu tingginya sebelum tulisannya diukur.
-private fun barisKalimat(q: TampilTanya): Int = q.kalimat.length.let { if (it <= 48) 1 else if (it <= 103) 2 else if (it <= 152) 3 else 4 }
-private fun tinggiKalimat(q: TampilTanya) = 8f + 20f * barisKalimat(q)
-private fun tinggiJawaban(q: TampilTanya) = when (q.pilihan.size) { in 0..3 -> 46f; 4 -> 100f; else -> TANYA_TERGULIR }
-
 /**
  * Status, nominal, dan kertas isian. Letaknya tidak ikut naik turun bersama air, jadi di layar yang lebih pendek ruang kosong di
  * sela-selanya dirapatkan menurut kertas yang paling tinggi, yaitu dengan tiga saran nama toko. Kertas tanpa saran di bawah
@@ -197,21 +149,8 @@ private class LetakIsi(ukur: Ukur) {
     val palingNaik = max(0f, harga - ukur.atasAman - 44f)
 }
 
-/**
- * Selagi papan ketik HP terbuka, air dan kedua tombol bawah naik ke atasnya. Kaca akun dan kelompoknya tidak muat, jadi baru muncul lagi
- * sesudah papan ketiknya ditutup. Null kalau papan ketiknya tertutup, atau layarnya terlalu pendek untuk kertas isian dan tombolnya
- * sekaligus: di sana cuma kertasnya yang naik.
- */
-internal fun ukurDiAtasPapan(ukur: Ukur, papanDp: Float): Ukur? {
-    val naik = ukur.denganPapanKetik(papanDp)
-    if (naik == ukur) return null
-    val letak = LetakIsi(ukur)
-    return naik.takeIf { letak.isian + TINGGI_ISIAN + SELA_AIR - letak.palingNaik <= it.bawah(AIR_PAPAN) }
-}
-
-/** Sejauh apa isi layar naik supaya sisi [bawah] isian yang diketik tetap 12 di atas papan ketik setinggi [papan]. Paling jauh [paling]. */
-internal fun naikUntukPapan(bawah: Float, papan: Float, tinggi: Float, paling: Float): Float =
-    (bawah + 12f - (tinggi - papan)).coerceIn(0f, max(0f, paling))
+/** Lihat [ukurDiAtasPapan]. Kaca akun dan kelompoknya baru muncul lagi sesudah papan ketiknya ditutup. */
+internal fun ukurDiAtasPapan(ukur: Ukur, papanDp: Float): Ukur? = ukurDiAtasPapan(ukur, papanDp, LetakIsi(ukur).run { isian + TINGGI_ISIAN - palingNaik })
 
 // ---- layar
 
@@ -238,13 +177,17 @@ internal fun BoxScope.LayarTransaksi(t: TampilTransaksi, ukur: Ukur, papanDp: Fl
         // Ekor koma yang dibuang waktu isiannya ditinggal bukan ketikan. Kalau ikut dikirim, "Yakin hapus?" yang baru muncul langsung batal.
         if (kendali.keadaan.run { tempat.nominalTx != null || transaksi?.n?.toString() != teks }) kendali.jalankan(Aksi.KetikNominal(teks))
     }
+    val toko = ingatIsian(nilai = { kendali.keadaan.transaksi?.toko.orEmpty() }) { kendali.jalankan(Aksi.KetikToko(it)) }
     var nominalDipegang by remember { mutableStateOf(false) }
     // Tombol mana pun juga menutup papan ketik, seperti di desain.
     fun tekan(k: Ketukan, aksi: Aksi, jenis: Jenis = Jenis.BIASA) {
         // Ketikan sampai ke catatan satu bingkai kemudian. Kalau angka terakhirnya menyusul sesudah Selesai, dia diabaikan dan saldonya salah.
         val teks = sisa.text.toString()
         if (menunggu && nilaiUang(teks.replace(".", "")) != nilaiUang(kendali.keadaan.tempat.sisa)) kendali.jalankan(Aksi.KetikSisa(teks))
-        // Nominalnya sesudah itu, karena KetikSisa menutup isian nominal.
+        // Begitu juga huruf terakhir nama tokonya, kalau tombolnya membuka layar lain.
+        val nama = toko.text.toString()
+        if (nama != kendali.keadaan.transaksi?.toko.orEmpty()) kendali.jalankan(Aksi.KetikToko(nama))
+        // Nominalnya sesudah itu, karena ketikan di isian lain menutup isian nominal.
         val angka = nominal.text.toString()
         if (nominalDipegang && nilaiUang(angka) != nilaiUang(kendali.keadaan.nominalTulis)) kendali.jalankan(Aksi.KetikNominal(angka))
         if (kendali.tekan(k, aksi, jenis)) fokus.clearFocus()
@@ -276,14 +219,15 @@ internal fun BoxScope.LayarTransaksi(t: TampilTransaksi, ukur: Ukur, papanDp: Fl
     Box(Modifier.fillMaxSize().geserLangsung { IntOffset(0, -naik.value.dp.roundToPx()) }) {
         StikerStatus(t.status, kunci, letak.status)
         val tutupNominal = t.mata.terpilih && (!nominalDipegang || papanDitutup) && !(nominalPulih && kendali.keadaan.tempat.nominalTx != null)
-        Nominal(nominal, batal, tutupNominal && nominal.text.isNotEmpty(), letak.harga, { papanDitutup = false }) { ada ->
+        // Baru masuk catatan sesudah isiannya ditinggal.
+        IsianNominal(nominal, "Nominal, bisa dibetulkan", letak.harga, tutupNominal && nominal.text.isNotEmpty(), { papanDitutup = false }, batal = batal) { ada ->
             nominalDipegang = ada
             papanDitutup = false; nominalPulih = false
             disentuh(ada)
             if (!ada) kendali.jalankan(Aksi.NominalDitinggal)
         }
         KertasIsian(Modifier.di(16f, letak.isian, 380f)) {
-            BarisToko(kendali) { ada ->
+            BarisToko(toko) { ada ->
                 tokoDipegang = ada
                 disentuh(ada)
                 // Air yang tinggi bisa menutupi saran nama toko, jadi daftar yang sedang terbuka ditutup dulu.
@@ -295,19 +239,14 @@ internal fun BoxScope.LayarTransaksi(t: TampilTransaksi, ukur: Ukur, papanDp: Fl
                 sisaDipegang = it
                 papanDitutup = false
                 disentuh(it)
-            } else BarisWaktu(t)
+            } else BarisWaktu(t) { tekan(it, Aksi.Betulkan) }
         }
     }
 
     TombolBundar(Ikon.KEMBALI, "Kembali, catatannya tetap tersimpan", Modifier.di(16f, ukur.atasAman)) { tekan(it, Aksi.Kembali) }
     // Selalu di kiri, juga sebelum Hapus muncul di pojok kanan: "Yakin hapus?" tidak boleh melebar ke tempat yang baru saja jadi tombol mata.
     TombolMata(t.mata.terpilih, t.mata.sebut, Modifier.di(X_MATA_KIRI, ukur.atasAman)) { tekan(it, t.mata.aksi) }
-    val hapus = t.hapus
-    if (hapus != null) {
-        val yakin = kendali.keadaan.tempat.yakin
-        PilPutih(hapus, "hapus", Modifier.align(Alignment.TopEnd).padding(top = ukur.atasAman.dp, end = 16.dp), merah = yakin) { tekan(it, Aksi.Hapus, Jenis.HAPUS) }
-        SaatBerganti(yakin) { adegan.denyut("hapus", .86f, .36f, .38f) }
-    }
+    t.hapus?.let { TombolHapus(it, kendali.keadaan.tempat.yakin, ukur.atasAman) { k -> tekan(k, Aksi.Hapus, Jenis.HAPUS) } }
 
     if (diAtasPapan == null) {
         KacaAkun(t, ukur.bawah(air + 24f), padaTekan)
@@ -353,70 +292,9 @@ private fun StikerStatus(status: Status, kunci: String, atas: Float) {
 
 private val Keadaan.nominalTulis get() = tempat.nominalTx ?: transaksi?.n?.toString().orEmpty()
 
-/**
- * Nominal yang bisa dibetulkan. Baru masuk catatan sesudah isiannya ditinggal. [samar] = disembunyikan, jadi yang tampil buramnya;
- * [padaBuka] dipanggil kalau dia dibuka lewat pembaca layar.
- */
 @Composable
-private fun Nominal(isi: TextFieldState, batal: Boolean, samar: Boolean, atas: Float, padaBuka: () -> Unit, padaFokus: (Boolean) -> Unit) {
-    val w = LocalWarna.current
+private fun BarisToko(isi: TextFieldState, padaFokus: (Boolean) -> Unit) {
     val fokus = LocalFocusManager.current
-    val tulis = if (samar) SAMAR else tampilUang(isi.text.toString()).ifEmpty { "0" }
-    val ukuran = ukuranAngka(tulis, 316f, 64f)
-    // CSS menaruh rapatnya huruf di kanan tiap huruf, jadi tulisannya setengah rapat lebih ke kanan daripada di Android.
-    val kiri = 36f + ukuran * .025f
-    val isian = remember { FocusRequester() }
-    val papan = LocalSoftwareKeyboardController.current
-    Isian(
-        isi, "", "Nominal, bisa dibetulkan",
-        Modifier.di(kiri, atas, 340f, 76f)
-            .pantauFokus { ada ->
-                padaFokus(ada)
-                if (!ada && ',' in isi.text) isi.setTextAndPlaceCursorAtEnd(isi.text.toString().substringBefore(','))
-            }
-            .focusRequester(isian)
-            .benda("nominal", ukuran = UkuranBenda.TETAP, skalaAwal = .8f, hanyut = false)
-            .isianSamar(samar, "Nominal disembunyikan, bisa dibetulkan", hurufAngkaBesar(ukuran, 76f), .5f, { padaBuka(); isian.requestFocus(); papan?.show() }) { if (batal) w.redup else w.teks }
-            .then(
-                if (batal) Modifier.sewarna { w.redup }.drawBehind {
-                    // Garis coret Android lebih rendah, lebih tipis, dan lebih panjang daripada di gaya.css. Warnanya diganti sewarna.
-                    if (isi.text.isEmpty()) return@drawBehind
-                    val panjang = (lebarAngka(tulis) * ukuran + 4f) * density
-                    val awal = Offset((size.width - panjang) / 2 - ukuran * .025f * density, (36f + 3f * ukuran / 64f) * density)
-                    drawRect(Color.Black, awal, Size(panjang, 4f * density))
-                } else Modifier,
-            ),
-        angka = true, rata = TextAlign.Center, gaya = huruf(ukuran, 700, -.05f, 76f, angka = true), padaBeres = { fokus.clearFocus() },
-    )
-    if (isi.text.isEmpty()) Box(Modifier.di(kiri, atas, 340f, 76f).clearAndSetSemantics {}, Alignment.Center) {
-        Tulisan("0", hurufAngkaBesar(ukuran, 76f)) { w.redup.pudar(.6f) }
-    }
-    val pensil = 206f + ceil(lebarAngka(tulis) * ukuran + 10f) / 2 + 6f
-    Box(Modifier.geserLangsung { IntOffset(pensil.dp.roundToPx(), (atas + 30f).dp.roundToPx()) }) {
-        GambarIkon(Ikon.PENSIL, Modifier.benda(masuk = Masuk.KABUR)) { w.redup }
-    }
-}
-
-/**
- * Seperti IsianPutih, tetapi tiap barisnya benda sendiri: waktu saran nama toko muncul, baris di bawahnya menyusul dan
- * tulisan yang sedang diketik tidak ikut tertarik.
- */
-@Composable
-private fun KertasIsian(modifier: Modifier, isi: @Composable () -> Unit) {
-    val w = LocalWarna.current
-    Box(modifier) {
-        Spacer(Modifier.matchParentSize().benda("kartu", Masuk.BAWAH, UkuranBenda.BENTUK).alas(28f) { w.benda })
-        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) { isi() }
-    }
-}
-
-@Composable
-private fun Modifier.barisKertas(): Modifier = benda(masuk = Masuk.KABUR, ukuran = UkuranBenda.TETAP, numpang = "kartu", sisi = Sisi.KIRI_ATAS)
-
-@Composable
-private fun BarisToko(kendali: Kendali, padaFokus: (Boolean) -> Unit) {
-    val fokus = LocalFocusManager.current
-    val isi = ingatIsian(nilai = { kendali.keadaan.transaksi?.toko.orEmpty() }) { kendali.jalankan(Aksi.KetikToko(it)) }
     BarisPutih(Modifier.barisKertas()) {
         Isian(isi, "Nama toko, boleh kosong", "Nama toko", Modifier.weight(1f).height(48.dp).pantauFokus(padaFokus), maks = MAKS_TOKO, padaBeres = { fokus.clearFocus() })
     }
@@ -460,20 +338,21 @@ private fun BarisSisa(ket: String, isi: TextFieldState, samar: Boolean, padaBuka
     }
 }
 
-/** Tahap 1: jamnya cuma ditampilkan, tanpa panah dan tidak bisa ditekan. */
+/** Jamnya. Ditekan = membetulkan waktu dan jenisnya di layar Catat. */
 @Composable
-private fun BarisWaktu(t: TampilTransaksi) {
+private fun BarisWaktu(t: TampilTransaksi, padaKetuk: (Ketukan) -> Unit) {
     val w = LocalWarna.current
-    BarisPutih(
-        Modifier.barisKertas().clearAndSetSemantics { contentDescription = if (t.ketWaktu.isEmpty()) t.sebutWaktu else t.sebutWaktu + ", " + sebutSamar(t.ketWaktu) },
-        garis = true,
-    ) {
+    val tekan = ingatTekan(.97f)
+    val sebut = if (t.ketWaktu.isEmpty()) t.sebutWaktu else t.sebutWaktu + ", " + sebutSamar(t.ketWaktu)
+    BarisPutih(Modifier.ketuk(tekan, sebut, padaKetuk = padaKetuk).barisKertas(tekan), garis = true, kanan = 12f) {
         Column(Modifier.weight(1f)) {
             Tulisan(t.labelWaktu.orEmpty(), Gaya.ISIAN_LABEL) { w.teks }
             if (t.ketWaktu.isNotEmpty()) TulisanUang(t.ketWaktu, Gaya.ISIAN_KET) { w.redup }
         }
         Spacer(Modifier.width(8.dp))
         Tulisan(t.waktu, WAKTU) { w.teks }
+        Spacer(Modifier.width(8.dp))
+        GambarIkon(Ikon.KANAN) { w.redup }
     }
 }
 
@@ -549,7 +428,8 @@ private fun PilihanKelompok(t: TampilTransaksi, atas: Float, padaTekan: (Ketukan
             t.kelompokUtama.forEach { p -> key(p.aksi) { TombolPilihan(p.nama, p.terpilih) { padaTekan(it, p.aksi) } } }
         }
         t.kelompokLain?.forEachIndexed { i, p ->
-            key(p.aksi) { TombolPilihan(p.nama, p.terpilih, Modifier.di(i % 2 * 194f, 108f + i / 2 * 54, 186f)) { padaTekan(it, p.aksi) } }
+            val letak = petak(i, SUSUNAN_KELOMPOK_LAIN, 380f)
+            key(p.aksi) { TombolPilihan(p.nama, p.terpilih, Modifier.di(letak.x, 108f + letak.y, letak.lebar)) { padaTekan(it, p.aksi) } }
         }
     }
 }
@@ -567,56 +447,7 @@ private fun DeretPas(modifier: Modifier, isi: @Composable () -> Unit) = Layout(i
     }
 }
 
-/** F2.15, bentuknya dari .ragu di layar Periksa. Satu tombol per celah; sampai empat kelihatan semua, lebih dari itu digulir. */
-@Composable
-private fun Pertanyaan(q: TampilTanya, atas: Float, padaTekan: (Ketukan, Aksi) -> Unit) {
-    val w = LocalWarna.current
-    Column(Modifier.di(16f, atas, 380f)) {
-        Box(Modifier.height(tinggiKalimat(q).dp).padding(start = 6.dp, end = 6.dp, bottom = 6.dp), Alignment.BottomStart) {
-            Tulisan(q.kalimat, TANYA, Modifier.benda(masuk = Masuk.KABUR).semantics { liveRegion = LiveRegionMode.Polite }, baris = barisKalimat(q)) { w.diatas }
-        }
-        if (q.pilihan.size <= 3) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-            q.pilihan.forEach { p -> key(p.aksi) { TombolPilihan(p.nama, p.terpilih, Modifier.weight(1f), padding = 4f, sebutan = p.sebut) { padaTekan(it, p.aksi) } } }
-        } else {
-            val gulir = q.pilihan.size > 4
-            val daftar = if (gulir) Modifier.height(TANYA_TERGULIR.dp).pudarBawah().verticalScroll(rememberScrollState()).padding(bottom = 24.dp) else Modifier
-            Column(daftar, Arrangement.spacedBy(8.dp)) {
-                q.pilihan.chunked(2).forEach { baris ->
-                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-                        baris.forEach { p -> key(p.aksi) { JawabanRapat(p, Modifier.weight(1f), !gulir) { padaTekan(it, p.aksi) } } }
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Pilihan yang tulisannya boleh dua baris, misalnya "28 Des 14.20 sampai 29 Des 10.00" (.opsi.rapat). */
-@Composable
-private fun JawabanRapat(p: IsiPilihan, modifier: Modifier, sisa: Boolean, padaKetuk: (Ketukan) -> Unit) {
-    val w = LocalWarna.current
-    val tekan = ingatTekan()
-    Box(
-        modifier.height(46.dp).ketuk(tekan, p.sebut, terpilih = p.terpilih, padaKetuk = padaKetuk).benda(skalaAwal = .7f, hanyut = false, sisa = sisa, tekan = tekan)
-            .alas(16f, BayanganAlas.TIDAK_ADA, { w.garisKecil }) { w.tenang }.padding(horizontal = 8.dp),
-        Alignment.Center,
-    ) { Tulisan(p.nama, PILIHAN_RAPAT, baris = 2) { w.diatas } }
-}
-
 // ---- gerak
-
-private class NilaiLalu<T>(var isi: T)
-
-/** Jalan sekali tiap [nilai] berganti, bukan waktu pertama tampil. */
-@Composable
-private fun <T> SaatBerganti(nilai: T, lakukan: suspend (dulu: T) -> Unit) {
-    val lalu = remember { NilaiLalu(nilai) }
-    LaunchedEffect(nilai) {
-        val dulu = lalu.isi
-        lalu.isi = nilai
-        if (dulu != nilai) lakukan(dulu)
-    }
-}
 
 /** Selesai, Batalkan, dan membolak-baliknya. Gelombangnya berangkat dari tombol yang ditekan. */
 @Composable
@@ -651,62 +482,13 @@ private fun GerakDatang(kunci: String, kendali: Kendali) {
     // Dibaca waktu menyusun: benda dari layar lama masih di letak lamanya.
     val kertas = remember { adegan.cari(kunci) }
     val asal = remember {
-        when {
-            kertas != null -> AsalNominal(kertas.tengahX - kertas.lebarKini / 2 + 96f, kertas.tengahY - kertas.tinggiKini / 2 + 17f, .34f)
-            kendali.keadaan.tempat.asal.lastOrNull()?.layar == Layar.AKUN && SystemClock.uptimeMillis() - adegan.sumberPada < 700 -> AsalNominal(320f, adegan.sumberY, .3f)
-            else -> null
-        }
+        if (kertas != null) AsalNominal(kertas.tengahX - kertas.lebarKini / 2 + 96f, kertas.tengahY - kertas.tinggiKini / 2 + 17f, .34f)
+        else asalDariRincian(kendali.keadaan, adegan)
     }
+    NominalDatang(asal)
     LaunchedEffect(Unit) {
         if (!adegan.hidup || !adegan.sudahTampil) return@LaunchedEffect
         withFrameNanos {} // sesudah tata letaknya jadi
         if (kertas != null) adegan.ayun(kunci, 4f)
-        val b = adegan.cari("nominal")
-        if (asal != null && b != null && b.pudar.x < .1f) {
-            val tunda = max(0f, b.pudar.tunda)
-            b.x.x = asal.x - b.cx; b.y.x = asal.y - b.cy
-            val redam = kenyal(hypot(b.x.x, b.y.x))
-            b.x.ke(0f, .5f, redam, tunda); b.y.ke(0f, .5f, redam, tunda)
-            b.tekan.x = asal.kecil; b.tekan.ke(1f, .5f, .82f, tunda)
-            b.pudar.ke(1f, .16f, 1f, tunda)
-            adegan.gerakkan(b)
-        }
     }
-}
-
-private class AsalNominal(val x: Float, val y: Float, val kecil: Float)
-
-// ---- alat kecil
-
-/** Dipanggil hanya kalau fokusnya benar-benar berganti. */
-@Composable
-private fun Modifier.pantauFokus(padaBerganti: (Boolean) -> Unit): Modifier {
-    val tadi = remember { booleanArrayOf(false) }
-    return onFocusChanged {
-        if (it.hasFocus != tadi[0]) { tadi[0] = it.hasFocus; padaBerganti(it.hasFocus) }
-    }
-}
-
-/** Digeser di fase layout dan tanpa pegas: bagi benda di dalamnya sama dengan digulir. */
-private fun Modifier.geserLangsung(sejauh: Density.() -> IntOffset): Modifier = layout { anak, batas ->
-    val rapat: Density = this
-    val p = anak.measure(batas)
-    layout(p.width, p.height) {
-        val o = rapat.sejauh()
-        withMotionFrameOfReferencePlacement { p.place(o) }
-    }
-}
-
-/** Semua yang digambar di dalamnya jadi satu warna. [Isian] selalu memakai warna tulisan biasa, sedangkan yang Dibatalkan harus redup. */
-private fun Modifier.sewarna(warna: () -> Color): Modifier = drawWithContent {
-    drawIntoCanvas { k ->
-        k.saveLayer(size.toRect(), Paint().apply { colorFilter = ColorFilter.tint(warna()) })
-        drawContent()
-        k.restore()
-    }
-}
-
-private fun Modifier.pudarBawah(): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-    drawContent()
-    drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - 22 * density, size.height), blendMode = BlendMode.DstIn)
 }

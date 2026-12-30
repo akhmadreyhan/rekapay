@@ -57,7 +57,7 @@ data class IsianCatat(
     /** Akun tujuan, hanya untuk Pindah. */
     val ke: Akun? = null,
     val waktu: PilihanWaktu = PilihanWaktu.DIAM,
-    /** Tidak dipakai selama [waktu] masih "barusan": jamnya baru diambil waktu disimpan. */
+    /** Untuk "barusan": jam layarnya dibuka atau "Barusan" ditekan, supaya hari dan jawabannya tidak berubah kalau disimpan lewat tengah malam. */
     val t: Long = 0,
     val urutan: List<JawabanUrutan> = emptyList(),
     val kel: Kelompok? = null,
@@ -239,7 +239,7 @@ sealed class Aksi : Rahasia() {
     data class CatatKe(val akun: Akun) : Aksi()
     /** "Barusan", "Lupa jam", atau "Kemarin". */
     data class CatatWaktu(val waktu: PilihanWaktu) : Aksi()
-    /** Tanggal dan jam yang dipilih. Yang belum lewat diabaikan. */
+    /** Tanggal dan jam yang dipilih, sampai menitnya. Yang belum lewat diabaikan. */
     data class CatatTanggal(val t: Long) : Aksi()
     data class CatatKelompok(val kelompok: Kelompok) : Aksi()
     data class CatatUrutan(val akun: Akun, val sesudah: Long?) : Aksi()

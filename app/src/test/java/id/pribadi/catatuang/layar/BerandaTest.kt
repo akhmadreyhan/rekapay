@@ -1,6 +1,9 @@
 package id.pribadi.catatuang.layar
 
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -16,6 +19,7 @@ import androidx.compose.ui.test.swipe
 import id.pribadi.catatuang.Kendali
 import id.pribadi.catatuang.inti.Akun
 import id.pribadi.catatuang.inti.Aksi
+import id.pribadi.catatuang.inti.IsianCatat
 import id.pribadi.catatuang.inti.Layar
 import id.pribadi.catatuang.inti.Tampil
 import id.pribadi.catatuang.rupa.Panggung
@@ -103,6 +107,30 @@ class BerandaTest : PotretLayar() {
         aturan.onNodeWithText("Bayar QRIS").tekan()
         assertEquals(Layar.BAYAR, k.keadaan.layar)
         assertEquals("", k.keadaan.tempat.nominal)
+    }
+
+    @Test @Config(qualifiers = KANVAS) fun `Catat di sebelah Bayar QRIS membuka layar Catat yang kosong`() {
+        val k = kendali("beranda")
+        pasangSendiri(k)
+        val catat = aturan.onNodeWithText("Catat").fetchSemanticsNode().boundsInRoot
+        val bayar = aturan.onNodeWithText("Bayar QRIS").fetchSemanticsNode().boundsInRoot
+        assertEquals(Rect(32f, 1646f, 256f, 1766f), catat) // 112 x 60 di (16, 823)
+        assertEquals(Rect(272f, 1646f, 792f, 1766f), bayar) // 260 x 60 di (136, 823)
+        aturan.onNodeWithText("Catat").tekan()
+        assertEquals(Layar.CATAT, k.keadaan.layar)
+        assertEquals(IsianCatat(t = k.kini), k.keadaan.tempat.catat)
+    }
+
+    @Test fun `Catat ada di semua keadaan Beranda, dan Uang lari ke mana belum`() {
+        val asal = mutableStateOf("beranda")
+        aturan.setContent { key(asal.value) { AppSaldo(kendali(asal.value), a55, false, ingatAdegan()) } }
+        for (contoh in Contoh.nama("beranda")) {
+            ubah { asal.value = contoh }
+            aturan.waitForIdle()
+            aturan.onNodeWithText("Catat").assertIsEnabled()
+            aturan.onNodeWithText("Bayar QRIS").assertIsEnabled()
+            aturan.onNodeWithText("Uang lari", substring = true).assertDoesNotExist()
+        }
     }
 
     @Test @Config(qualifiers = KANVAS) fun `kertas Menunggu membuka transaksinya sendiri`() {

@@ -64,6 +64,7 @@ import id.pribadi.catatuang.rupa.RataAngka
 import id.pribadi.catatuang.rupa.Stiker
 import id.pribadi.catatuang.rupa.Susul
 import id.pribadi.catatuang.rupa.SusunanBeranda
+import id.pribadi.catatuang.rupa.TombolKaca
 import id.pribadi.catatuang.rupa.TombolUtama
 import id.pribadi.catatuang.rupa.Tulisan
 import id.pribadi.catatuang.rupa.Ukur
@@ -283,7 +284,8 @@ internal fun BoxScope.LayarBeranda(t: TampilBeranda, ukur: Ukur, kendali: Kendal
             AngkaGulir(it, KELUAR, Modifier.padding(top = 4.dp).benda(masuk = Masuk.BAWAH, ukuran = UkuranBenda.TETAP), kunci = "keluar", rata = RataAngka.KIRI, tunda = if (jatuh) .31f else .2f) { w.diatas }
         }
     }
-    TombolUtama("Bayar QRIS", Modifier.di(16f, ukur.bawah(823f)), Ikon.SCAN, ikonDiDepan = true, lebar = true) { kendali.tekan(it, Aksi.KeBayar) }
+    TombolKaca("Catat", "kiri", Modifier.di(16f, ukur.bawah(823f), 112f, 60f)) { kendali.tekan(it, Aksi.KeCatat) }
+    TombolUtama("Bayar QRIS", Modifier.di(136f, ukur.bawah(823f)), Ikon.SCAN, ikonDiDepan = true) { kendali.tekan(it, Aksi.KeBayar) }
     t.pesan?.let { PesanAir(it, s.air - 14) }
 }
 

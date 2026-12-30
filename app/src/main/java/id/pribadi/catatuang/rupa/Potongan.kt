@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import id.pribadi.catatuang.inti.ketikUang
@@ -75,6 +76,7 @@ object Gaya {
     val UTAMA_MATI = huruf(16f, 600, -.02f)
     val UTAMA_MATI_LEBAR = huruf(17f, 600, -.02f)
     val PILIHAN = huruf(15f, 600, -.015f)
+    val PILIHAN_RAPAT = huruf(14f, 600, -.015f, 16f, rata = TextAlign.Center).copy(lineBreak = LineBreak.Heading) // text-wrap: balance
     val PIL = huruf(16f, 600, -.015f)
     val SAPA = huruf(16f, 400, -.015f)
     val TUTS = huruf(25f, 500, -.02f, angka = true)
@@ -198,23 +200,25 @@ fun PilPutih(teks: String, kunci: String?, modifier: Modifier = Modifier, merah:
     PilPutih(kunci, modifier, merah = merah, aktif = aktif, padaKetuk = padaKetuk) { Tulisan(teks, Gaya.PIL) { if (merah) Color.White else w.teks } }
 }
 
-/** Pilihan di atas air (kelompok, akun). [noda] = id akun untuk titik warnanya. */
+/** Pilihan di atas air (kelompok, akun). [noda] = id akun untuk titik warnanya. [gaya] PILIHAN_RAPAT untuk tulisan yang boleh dua [baris]. */
 @Composable
 fun Pilihan(
     teks: String, terpilih: Boolean, modifier: Modifier = Modifier, noda: String? = null, kunci: String? = null, padding: Float = 14f,
-    gaya: TextStyle = Gaya.PILIHAN, sebutan: String? = null, numpang: String? = null, sisi: Sisi = Sisi.TENGAH, padaKetuk: (Ketukan) -> Unit,
+    gaya: TextStyle = Gaya.PILIHAN, baris: Int = 1, sebutan: String? = null, numpang: String? = null, sisi: Sisi = Sisi.TENGAH, sisa: Boolean = true,
+    padaKetuk: (Ketukan) -> Unit,
 ) {
     val w = LocalWarna.current
     val tekan = ingatTekan()
     val ya = animateFloatAsState(if (terpilih) 1f else 0f, tween(180), label = "pilihan")
     Row(
-        modifier.height(46.dp).ketuk(tekan, sebutan, terpilih = terpilih, padaKetuk = padaKetuk).benda(kunci, skalaAwal = .7f, tekan = tekan, hanyut = false, numpang = numpang, sisi = sisi)
+        modifier.height(46.dp).ketuk(tekan, sebutan, terpilih = terpilih, padaKetuk = padaKetuk)
+            .benda(kunci, skalaAwal = .7f, tekan = tekan, hanyut = false, numpang = numpang, sisi = sisi, sisa = sisa)
             .alas(16f, if (terpilih) BayanganAlas.PILIHAN else BayanganAlas.TIDAK_ADA, { w.garisKecil.pudar(1 - ya.value) }) { campurWarna(w.tenang, w.utama, ya.value) }
             .padding(horizontal = padding.dp),
         Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
     ) {
         if (noda != null) TitikAkun(noda, ukuran = 10f) { if (terpilih && w.palet.gelap) w.utamaTeks else if (terpilih) Color.Transparent else w.diatas }
-        Tulisan(teks, gaya) { campurWarna(w.diatas, w.utamaTeks, ya.value) }
+        Tulisan(teks, gaya, baris = baris) { campurWarna(w.diatas, w.utamaTeks, ya.value) }
     }
 }
 
@@ -375,14 +379,14 @@ fun IsianPutih(modifier: Modifier = Modifier, kunci: String = "kartu", isi: @Com
     }
 }
 
-/** Satu baris di [IsianPutih], tinggi 56. [garis] = garis tipis di atasnya. */
+/** Satu baris di [IsianPutih], tinggi 56. [garis] = garis tipis di atasnya. [kanan] = jarak isinya ke tepi kanan kertas. */
 @Composable
-fun BarisPutih(modifier: Modifier = Modifier, garis: Boolean = false, isi: @Composable RowScope.() -> Unit) {
+fun BarisPutih(modifier: Modifier = Modifier, garis: Boolean = false, kanan: Float = 20f, isi: @Composable RowScope.() -> Unit) {
     val w = LocalWarna.current
     Row(
         modifier.fillMaxWidth().height(56.dp).then(
             if (garis) Modifier.drawBehind { drawRect(w.garis, Offset(20 * density, 0f), Size(size.width - 40 * density, density)) } else Modifier,
-        ).padding(horizontal = 20.dp),
+        ).padding(start = 20.dp, end = kanan.dp),
         verticalAlignment = Alignment.CenterVertically, content = isi,
     )
 }

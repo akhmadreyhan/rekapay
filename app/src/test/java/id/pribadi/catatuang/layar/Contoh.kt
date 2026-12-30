@@ -57,6 +57,9 @@ object Contoh {
     /** App yang baru dipasang: layar Halo. */
     fun baru(kini: Long = jam("beranda")) = kendali(Keadaan(Catatan(), Aku(), Kenalan(), Tempat(layar = Layar.HALO)), kini)
 
+    /** Nama semua keadaan yang diawali [awalan]. */
+    fun nama(awalan: String): List<String> = semua.keys.filter { it.startsWith(awalan) }
+
     fun jam(nama: String): Long = semua.getValue(nama).getValue("kini").jsonPrimitive.long
     fun keadaan(nama: String): Keadaan = keadaan(semua.getValue(nama))
 

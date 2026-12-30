@@ -55,10 +55,10 @@ class Kendali(
     /** Tombolnya baru saja pindah tempat selagi layarnya tetap. Ketukan yang menyusul sekejap sesudahnya bisa mengenai tombol yang salah. */
     fun tombolPindah() = jaga.tombolPindah(jamSentuh())
 
+    /** Menanyakan penjaga ketukan. false = ketukannya harus dibuang. Dipakai langsung cuma oleh tombol yang tidak menjalankan [Aksi]. */
+    fun terima(ketukan: Ketukan, jenis: Jenis = Jenis.BIASA): Boolean =
+        if (ketukan.dariJari) jaga.terima(ketukan.jamSentuh, ketukan.x, ketukan.y, jenis) else jaga.terimaTanpaSentuhan(ketukan.jamSentuh, jenis)
+
     /** Semua tombol. false = ketukannya dibuang penjaga, dan tidak ada yang berubah. */
-    fun tekan(ketukan: Ketukan, aksi: Aksi, jenis: Jenis = Jenis.BIASA): Boolean {
-        val boleh = if (ketukan.dariJari) jaga.terima(ketukan.jamSentuh, ketukan.x, ketukan.y, jenis) else jaga.terimaTanpaSentuhan(ketukan.jamSentuh, jenis)
-        if (boleh) jalankan(aksi)
-        return boleh
-    }
+    fun tekan(ketukan: Ketukan, aksi: Aksi, jenis: Jenis = Jenis.BIASA): Boolean = terima(ketukan, jenis).also { if (it) jalankan(aksi) }
 }

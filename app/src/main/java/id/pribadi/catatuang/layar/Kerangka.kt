@@ -38,13 +38,15 @@ fun AppSaldo(
     val akun = if (k.layar == Layar.AKUN) remember(k, kini, zona) { Tampil.akun(k, kini, zona) } else null
     val samakan = if (k.layar == Layar.SAMAKAN) remember(k, kini, zona) { Tampil.samakan(k, kini, zona) } else null
     val kenalan = if (k.layar == Layar.KENALAN) remember(k) { Tampil.kenalan(k) } else null
+    val catat = if (k.layar == Layar.CATAT) remember(k, kini, zona) { Tampil.catat(k, kini, zona) } else null
 
-    val papanDp = if (transaksi != null) papanKetikDp() else 0f
+    val papanDp = if (transaksi != null || catat != null) papanKetikDp() else 0f
 
     val jatuh = pembuka.babak == Pembuka.Babak.JATUH
     val letakAir = when {
         jatuh -> pembuka.air(ukurLayar)
         transaksi != null -> airTransaksi(transaksi, ukur, papanDp)
+        catat != null -> airCatat(catat, ukur, papanDp)
         bayar != null -> airBayar(ukur)
         akun != null -> airAkun(ukur)
         samakan != null -> airSamakan(samakan, ukur)
@@ -63,7 +65,8 @@ fun AppSaldo(
             if (dari == Pembuka.Babak.JATUH) { pembuka.tumbuk(); kendali.tombolPindah() } // tombolnya baru muncul: jeda 300 ms juga berlaku
             else gelombangPindah(maju = dalam > dalamLalu[0] || dari == Layar.HALO || dari == Layar.BAYAR && ke == Layar.TRANSAKSI)
             dalamLalu[0] = dalam
-            if (dari == Layar.TRANSAKSI) uangMasuk.ditinggal(ke == Layar.BERANDA && k.catatan.tx.any { it.id == uangMasuk.id }, beranda.hariIniKeluar, ukur)
+            // Mampir ke Betulkan belum berarti ditinggal: uangnya tetap jatuh waktu dari Transaksi pulang ke Beranda.
+            if (dari == Layar.TRANSAKSI && ke != Layar.CATAT || dari == Layar.CATAT && ke != Layar.TRANSAKSI) uangMasuk.ditinggal(dari == Layar.TRANSAKSI && ke == Layar.BERANDA && k.catatan.tx.any { it.id == uangMasuk.id }, beranda.hariIniKeluar, ukur)
         },
         dek = {
             pembuka.Gambar(ukurLayar)
@@ -74,6 +77,7 @@ fun AppSaldo(
         when {
             jatuh -> Unit
             transaksi != null -> LayarTransaksi(transaksi, ukur, papanDp, kendali)
+            catat != null -> LayarCatat(catat, ukur, papanDp, kendali)
             bayar != null -> LayarBayar(bayar, ukur, kendali)
             akun != null -> LayarAkun(akun, ukur, kendali)
             samakan != null -> LayarSamakan(samakan, ukur, kendali)

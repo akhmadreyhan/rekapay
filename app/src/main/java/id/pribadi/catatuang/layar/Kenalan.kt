@@ -73,7 +73,6 @@ import id.pribadi.catatuang.inti.UMUR
 import id.pribadi.catatuang.inti.UMUR_USULAN
 import id.pribadi.catatuang.rupa.Adegan
 import id.pribadi.catatuang.rupa.BayanganAlas
-import id.pribadi.catatuang.rupa.Bergerak
 import id.pribadi.catatuang.rupa.Gaya
 import id.pribadi.catatuang.rupa.Gerak
 import id.pribadi.catatuang.rupa.Ikon
@@ -84,7 +83,7 @@ import id.pribadi.catatuang.rupa.LetakAir
 import id.pribadi.catatuang.rupa.LocalAdegan
 import id.pribadi.catatuang.rupa.LocalWarna
 import id.pribadi.catatuang.rupa.Masuk
-import id.pribadi.catatuang.rupa.Pegas
+import id.pribadi.catatuang.rupa.PilCair
 import id.pribadi.catatuang.rupa.PilPutih
 import id.pribadi.catatuang.rupa.Pilihan
 import id.pribadi.catatuang.rupa.Stiker
@@ -393,72 +392,6 @@ private fun IsianAir(isian: TextFieldState, contoh: String, sebutan: String, akt
 }
 
 private const val RUANG_KURSOR = 4f
-
-// ---- pil kaca
-
-/**
- * Pil kaca yang pindah baris seperti tetes cairan: tepi depannya berangkat dulu, tepi belakangnya menyusul, dan pinggangnya menyempit
- * selama memanjang. Selama jalan dia yang memegang letak dan ukuran benda "pil", bukan pegas bendanya sendiri.
- */
-private class PilCair(private val adegan: Adegan) : Bergerak {
-    private val a = Pegas(halus = .05f)
-    private val z = Pegas(halus = .05f)
-    private val lebar = Pegas(1f, .12f, 1f, .0006f)
-    private val coba = Pegas()
-    private var acuan = 1f
-    var jalan = false
-        private set
-
-    /** Tepi atas dan bawahnya yang baru. Dipanggil sebelum tata letaknya berubah: bendanya masih di tempat yang sedang kelihatan. */
-    fun ke(atas: Float, bawah: Float) {
-        val b = adegan.cari("pil") ?: return
-        if (!adegan.hidup || jalan && a.t == atas && z.t == bawah) return
-        if (!jalan) {
-            val h = b.tinggiKini
-            a.taruh(b.tengahY - h / 2); z.taruh(b.tengahY + h / 2); lebar.taruh(1f)
-        }
-        val lamaAtas = if (jalan) a.t else b.cy - b.h / 2
-        val lamaTinggi = if (jalan) z.t - a.t else b.h
-        val turun = atas > lamaAtas
-        acuan = max(bawah - atas, lamaTinggi)
-        depan(if (turun) z else a, if (turun) bawah else atas)
-        belakang(if (turun) a else z, if (turun) atas else bawah)
-        jalan = true
-        adegan.jam.bangun(this)
-    }
-
-    private fun depan(p: Pegas, t: Float) { p.ke(t, .36f, .56f) }
-    private fun belakang(p: Pegas, t: Float) { p.ke(t, .52f, .58f, .045f) }
-
-    override fun langkah(dt: Float): Boolean {
-        val b = adegan.cari("pil")
-        if (b == null || !jalan) { jalan = false; return false }
-        a.langkah(dt); z.langkah(dt)
-        val n = z.x - a.x
-        val tiba = a.diam && z.diam
-        val melar = if (tiba) 0f else if (n > acuan) n / acuan - 1 else min(0f, n / b.h - 1)
-        lebar.ke(1 - (melar * .16f).coerceIn(-.02f, .09f))
-        lebar.langkah(dt)
-        jalan = !(tiba && lebar.diam)
-        b.x.taruh(0f); b.y.taruh(if (jalan) (a.x + z.x) / 2 - b.cy else 0f)
-        b.lebar.taruh(if (jalan) lebar.x else 1f); b.tinggi.taruh(if (jalan) n / b.h else 1f)
-        b.pemilik?.run { terapkan(); penggambar?.gambarLagi() }
-        adegan.tampilkan()
-        return jalan
-    }
-
-    /** Berapa detik lagi tepi bawahnya selesai melewati ketinggian [y]. Pilnya mantul, jadi yang dihitung lewatnya yang terakhir. */
-    fun kapanLepas(y: Float): Float {
-        if (!jalan) return 0f
-        coba.salin(z)
-        var akhir = 0f
-        for (i in 1..48) {
-            if (coba.x > y + 2) akhir = i / 60f
-            coba.langkah(1f / 60)
-        }
-        return akhir
-    }
-}
 
 // ---- roda umur
 

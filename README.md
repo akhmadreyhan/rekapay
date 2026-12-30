@@ -22,9 +22,11 @@ This is a personal project, built so that checking six balances doesn't mean ope
 
 The balance only changes after you tap Selesai. If someone can see your screen, tap the eye button to blur the amounts.
 
+For anything that doesn't go through QRIS, tap Catat (Record) on the home screen. You can enter a purchase, a transfer, money moved between your own accounts, or incoming money, and the balance updates as soon as you save it.
+
 ## What it can't do yet
 
-Rekapay doesn't record incoming money, transfers, or top ups, so you have to correct the balance yourself after one. The plan is to let you share a receipt to Rekapay instead, and to add a monthly spending summary after that.
+You still have to type those records yourself. The plan is to let you share a receipt to Rekapay and have it filled in for you, and to add a monthly spending summary after that.
 
 ## Your data
 

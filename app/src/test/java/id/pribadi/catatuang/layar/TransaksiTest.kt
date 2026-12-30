@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -209,6 +210,35 @@ class TransaksiTest : PotretLayar() {
         tekan("Tutup")
         // Yang terpilih tetap kelihatan sesudah daftarnya ditutup.
         aturan.onNodeWithText("Transfer ke orang").assertIsSelected()
+    }
+
+    @Test @Config(qualifiers = KANVAS) fun `lima kelompok lain disusun 3 lalu 2, selebar layar`() {
+        pasang(Contoh.kendali("transaksi:semua"), kanvas)
+        aturan.waitForIdle()
+        val letak = listOf("Tagihan", "Hiburan", "Kesehatan", "Transfer ke orang", "Tarik tunai")
+            .map { aturan.onNodeWithText(it).fetchSemanticsNode().boundsInRoot.run { listOf(left / 2, top / 2, right / 2) } }
+        val harap = listOf(listOf(16f, 695f, 137.3f), listOf(145.3f, 695f, 266.7f), listOf(274.7f, 695f, 396f), listOf(16f, 749f, 202f), listOf(210f, 749f, 396f))
+        harap.zip(letak).forEach { (a, b) -> a.zip(b).forEach { (x, y) -> assertEquals("$letak", x, y, .6f) } }
+    }
+
+    @Test fun `baris waktu membuka Betulkan`() {
+        val k = buka("transaksi:selesai")
+        val id = k.keadaan.tempat.txId
+        tekan(aturan.onNode(hasContentDescription("betulkan waktu dan jenisnya", substring = true)))
+        assertEquals(Layar.CATAT, k.keadaan.layar)
+        assertEquals(id, k.keadaan.tempat.catat!!.id)
+    }
+
+    @Test fun `huruf terakhir nama toko ikut waktu Betulkan ditekan cepat`() {
+        val k = buka("transaksi:selesai")
+        aturan.mainClock.advanceTimeBy(600)
+        aturan.mainClock.autoAdvance = false
+        val ketik = toko.fetchSemanticsNode().config[SemanticsActions.SetText].action!!
+        val betulkan = aturan.onNode(hasContentDescription("betulkan waktu dan jenisnya", substring = true)).fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        aturan.runOnUiThread { ketik(AnnotatedString("Kopi Pojok 2")); betulkan() }
+        aturan.mainClock.autoAdvance = true
+        aturan.waitForIdle()
+        assertEquals("Kopi Pojok 2", k.keadaan.tempat.catat!!.toko)
     }
 
     @Test fun `ganti akun memakai kaca yang sama`() {

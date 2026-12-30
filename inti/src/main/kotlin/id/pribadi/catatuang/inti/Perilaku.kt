@@ -100,7 +100,7 @@ object Perilaku {
 
             Aksi.BukaKartuku -> pada(BERANDA) { pergi(KENALAN) { copy(langkah = Langkah.NAMA, kartu = aku) } }
             Aksi.KeBayar -> pada(BERANDA) { pergi(BAYAR) { copy(nominal = "") } }
-            Aksi.KeCatat -> pada(BERANDA) { pergi(CATAT) { copy(catat = IsianCatat()) } }
+            Aksi.KeCatat -> pada(BERANDA) { pergi(CATAT) { copy(catat = IsianCatat(t = kini)) } }
             is Aksi.BukaKartu -> pada(BERANDA) { bukaKartu(aksi.akun) }
             is Aksi.BukaTransaksi -> pada(BERANDA, AKUN, SAMAKAN) {
                 val y = catatan.transaksi(aksi.id)
@@ -138,7 +138,7 @@ object Perilaku {
             Aksi.BukaPilihanAkun -> pada(TRANSAKSI) { di { copy(pilihAkun = !pilihAkun, semuaKelompok = false, mengetikToko = false, bertanya = false) } }
             is Aksi.PilihAkun -> pada(TRANSAKSI, x != null) {
                 // Waktunya tidak pasti dan akun barunya disamakan hari itu: harus ditanya dulu (aturan 8).
-                val i = if (x!!.kapan == null || aksi.akun == x.akun) null else catatan.isianDari(x, aksi.akun, zona).takeIf { catatan.kurangnya(it, kini, zona) != null }
+                val i = if (x!!.kapan == null || aksi.akun == x.akun) null else catatan.isianDari(x, aksi.akun, zona).takeIf { catatan.kurangnya(it, zona) != null }
                 if (i != null) ingatToko().pergi(CATAT) { copy(catat = i) }
                 else copy(catatan = catatan.gantiAkun(x, aksi.akun)).di { copy(pilihAkun = false, bertanya = false) }
             }
@@ -171,6 +171,7 @@ object Perilaku {
             is Aksi.CatatKe -> catat { if (aksi.akun == akun) this else copy(ke = aksi.akun, urutan = if (aksi.akun == ke) urutan else emptyList(), buka = null) }
             is Aksi.CatatWaktu -> catat {
                 when (aksi.waktu) {
+                    waktu -> copy(buka = null) // sudah terpilih: transaksi lama jangan pindah ke hari ini
                     PilihanWaktu.BARUSAN, PilihanWaktu.LUPA -> copy(waktu = aksi.waktu, t = kini, urutan = emptyList(), buka = null)
                     PilihanWaktu.KEMARIN -> {
                         val siang = tanggal(kini, zona).minusDays(1).atTime(LocalTime.NOON).atZone(zona).toInstant().toEpochMilli()
@@ -179,7 +180,15 @@ object Perilaku {
                     else -> this
                 }
             }
-            is Aksi.CatatTanggal -> catat { if (aksi.t > kini) this else copy(waktu = PilihanWaktu.PASTI, t = aksi.t, urutan = emptyList(), buka = null) }
+            is Aksi.CatatTanggal -> catat {
+                // Pemilihnya cuma sampai menit. Menit yang sama berarti waktunya tidak diganti, jadi detik dan jawaban lamanya dipertahankan.
+                val samaMenit = Math.floorDiv(aksi.t, 60_000L) == Math.floorDiv(this.t, 60_000L)
+                when {
+                    samaMenit && (waktu == PilihanWaktu.PASTI || waktu == PilihanWaktu.DICATAT) -> copy(buka = null)
+                    aksi.t > kini -> this
+                    else -> copy(waktu = PilihanWaktu.PASTI, t = if (samaMenit) this.t else aksi.t, urutan = emptyList(), buka = null)
+                }
+            }
             is Aksi.CatatKelompok -> catat {
                 val lepas = kel == aksi.kelompok
                 if (!jenis.berkelompok) this else copy(kel = if (lepas) null else aksi.kelompok, lepas = if (lepas) rapi(toko) else null, buka = null)
@@ -188,7 +197,7 @@ object Perilaku {
             Aksi.CatatStatus -> pada(CATAT, k.catatan.transaksi(catat?.id)?.status == Status.DIBATALKAN) {
                 di { copy(catat = catat!!.copy(status = if (catat.status == Status.SELESAI) Status.DIBATALKAN else Status.SELESAI)) }
             }
-            Aksi.SimpanCatatan -> pada(CATAT, catat != null) { simpanCatatan(kini, zona) }
+            Aksi.SimpanCatatan -> pada(CATAT, catat != null) { simpanCatatan(zona) }
 
             Aksi.KeSamakan -> pada(AKUN) { pergi(SAMAKAN) { copy(samaId = null, angka = "") } }
             is Aksi.BukaPenyamaan -> pada(AKUN) {
@@ -395,12 +404,12 @@ object Perilaku {
             jenis == Jenis.MASUK && baru == Jenis.PINDAH -> null to akun
             else -> akun to ke
         }
-        val kelompok = if (baru == Jenis.TRANSFER && kel == null) Kelompok.ORANG else if (baru == Jenis.BELANJA && kel == Kelompok.ORANG) null else kel
+        val kelompok = kel.takeUnless { baru == Jenis.BELANJA && it == Kelompok.ORANG }
         return copy(jenis = baru, akun = dari, ke = tujuan.takeIf { it != dari }, kel = kelompok, urutan = emptyList(), buka = null)
     }
 
-    private fun Keadaan.simpanCatatan(kini: Long, zona: ZoneId): Keadaan {
-        val (c, x) = catatan.simpan(tempat.catat!!, kini, zona) ?: return this
+    private fun Keadaan.simpanCatatan(zona: ZoneId): Keadaan {
+        val (c, x) = catatan.simpan(tempat.catat!!, zona) ?: return this
         val uang = c.saldo(x.akun)
         return copy(catatan = c).di {
             // Halaman transaksi hanya untuk Belanja. Yang jenisnya baru diganti pulang ke layar sebelumnya lagi.

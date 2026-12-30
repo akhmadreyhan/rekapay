@@ -167,7 +167,7 @@ data class TampilCatat(
     val judul: String,
     /** Isi isian nominal; kosong berarti "0" pudar. */
     val nominal: String,
-    /** Nominal lama yang belum diganti ikut disembunyikan tombol mata, selama isiannya tidak sedang dipegang. */
+    /** Disembunyikan tombol mata, selama isiannya tidak sedang diketik. Hanya di Betulkan, sama dengan halaman transaksi. */
     val nominalSamar: Boolean,
     /** "Toko", "Ke siapa", atau "Dari siapa". Kosong untuk Pindah, yang tidak punya nama. */
     val labelNama: String?,
@@ -600,7 +600,7 @@ object Tampil {
         val w = Kalender(kini, zona)
         val lama = c.transaksi(i.id)
         val pindah = i.jenis == Jenis.PINDAH
-        val kurang = c.kurangnya(i, kini, zona)
+        val kurang = c.kurangnya(i, zona)
         val kelompok = i.kel ?: c.tebakan(i)
         // Yang belum terisi terbuka sendiri, jadi mencatat cukup nominal, akun, lalu Simpan.
         val buka = i.buka ?: if (i.akun == null) BarisCatat.AKUN else if (pindah && i.ke == null) BarisCatat.KE else null
@@ -620,11 +620,11 @@ object Tampil {
         return TampilCatat(
             judul = if (i.id == null) "Catat sendiri" else "Betulkan",
             nominal = tampilUang(i.nominal),
-            nominalSamar = k.samar && lama != null && nilaiUang(i.nominal) == lama.n,
+            nominalSamar = k.samar && lama != null && i.nominal.isNotEmpty(),
             labelNama = when (i.jenis) { Jenis.BELANJA -> "Toko"; Jenis.TRANSFER -> "Ke siapa"; Jenis.MASUK -> "Dari siapa"; Jenis.PINDAH -> null },
             toko = i.toko,
             admin = if (i.jenis == Jenis.MASUK) null else tampilUang(i.admin),
-            adminSamar = k.samar && lama != null && lama.admin > 0 && nilaiUang(i.admin) == lama.admin,
+            adminSamar = k.samar && lama != null && i.admin.isNotEmpty(),
             jenis = NAMA_JENIS.map { (j, nama) -> Pilihan(nama, j == i.jenis, Aksi.CatatJenis(j)) },
             baris = listOfNotNull(
                 if (lama?.status != Status.DIBATALKAN) null
@@ -636,7 +636,7 @@ object Tampil {
                 if (!i.jenis.berkelompok) null
                 else baris(BarisCatat.KELOMPOK, "Kelompok", kelompok?.nama, "boleh dilewati", (Kelompok.UTAMA + Kelompok.LAIN).map { Pilihan(it.nama, it == kelompok, Aksi.CatatKelompok(it)) }),
             ),
-            tanya = if (buka != null) emptyList() else c.perluDitanya(i, kini, zona).map { q ->
+            tanya = if (buka != null) emptyList() else c.perluDitanya(i, zona).map { q ->
                 tanya(q.akun, q.sama, w, i.urutan.firstOrNull { it.akun == q.akun }) { Aksi.CatatUrutan(q.akun, it) }
             },
             utama = when (kurang) {

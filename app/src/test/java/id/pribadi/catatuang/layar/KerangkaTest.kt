@@ -8,6 +8,7 @@ import id.pribadi.catatuang.inti.Langkah
 import id.pribadi.catatuang.inti.Layar
 import id.pribadi.catatuang.inti.Status
 import id.pribadi.catatuang.layar.Contoh.lakukan
+import id.pribadi.catatuang.rupa.Jam
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -87,5 +88,41 @@ class KerangkaTest : PotretLayar() {
         for (t in listOf(48L, 128L, 224L, 304L, 400L, 700L)) { aturan.mainClock.advanceTimeBy(t - lalu); lalu = t; potret("jatuh-$t") }
         aturan.mainClock.advanceTimeBy(5000)
         potret("jatuh-akhir")
+    }
+
+    private fun uangJatuh(): Boolean {
+        val peserta = Jam::class.java.getDeclaredField("peserta").apply { isAccessible = true }.get(adegan.jam) as List<*>
+        return peserta.any { it is UangMasuk }
+    }
+
+    /** Selesai, lalu [mampir], lalu pulang ke Beranda. */
+    private fun pulangSesudahSelesai(vararg mampir: Aksi): Boolean {
+        val k = Contoh.kendali("beranda:menunggu")
+        aturan.mainClock.autoAdvance = false
+        pasang(k, a55)
+        aturan.mainClock.advanceTimeBy(3000)
+        val id = k.keadaan.catatan.tx.single { it.status == Status.MENUNGGU }.id
+        for (a in listOf(Aksi.BukaTransaksi(id), Aksi.Selesai, *mampir)) { ubah { k.lakukan(a) }; aturan.mainClock.advanceTimeBy(1500) }
+        assertEquals(Layar.TRANSAKSI, k.keadaan.layar)
+        ubah { k.lakukan(Aksi.Kembali) }
+        aturan.mainClock.advanceTimeBy(80)
+        assertEquals(Layar.BERANDA, k.keadaan.layar)
+        return uangJatuh()
+    }
+
+    @Test fun `uangnya jatuh waktu pulang ke Beranda`() = assertTrue(pulangSesudahSelesai())
+    @Test fun `uangnya tetap jatuh sesudah mampir ke Betulkan`() = assertTrue(pulangSesudahSelesai(Aksi.Betulkan, Aksi.Kembali))
+    @Test fun `uangnya tetap jatuh sesudah dibetulkan`() = assertTrue(pulangSesudahSelesai(Aksi.Betulkan, Aksi.CatatAdmin("1500"), Aksi.SimpanCatatan))
+
+    @Test fun `yang tidak baru selesai tidak menjatuhkan uang`() {
+        val k = Contoh.kendali("transaksi:selesai")
+        aturan.mainClock.autoAdvance = false
+        pasang(k, a55)
+        aturan.mainClock.advanceTimeBy(3000)
+        for (a in listOf(Aksi.Betulkan, Aksi.Kembali)) { ubah { k.lakukan(a) }; aturan.mainClock.advanceTimeBy(1500) }
+        ubah { k.lakukan(Aksi.Kembali) }
+        aturan.mainClock.advanceTimeBy(80)
+        assertEquals(Layar.BERANDA, k.keadaan.layar)
+        assertFalse(uangJatuh())
     }
 }

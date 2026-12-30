@@ -6,20 +6,20 @@ import java.time.ZoneId
 
 internal val Jenis.berkelompok get() = this == Jenis.BELANJA || this == Jenis.TRANSFER
 
-internal fun IsianCatat.saatnya(kini: Long): Long = if (waktu == PilihanWaktu.DIAM || waktu == PilihanWaktu.BARUSAN) kini else t
-
 /** Penyamaan [akun] di hari transaksinya, dari yang paling awal. Reyhan harus bilang transaksinya terjadi di sela yang mana. */
 internal class PerluDitanya(val akun: Akun, val sama: List<Penyamaan>)
 
 /** Aturan 8. Untuk Pindah, akun tujuannya ikut ditanyakan. */
-internal fun Catatan.perluDitanya(i: IsianCatat, kini: Long, zona: ZoneId): List<PerluDitanya> {
+internal fun Catatan.perluDitanya(i: IsianCatat, zona: ZoneId): List<PerluDitanya> {
     if (i.waktu.pasti) return emptyList()
-    val t = i.saatnya(kini)
-    val hari = tanggal(t, zona)
+    val hari = tanggal(i.t, zona)
+    // Transaksi yang punya isian "sisa saldo" pasti terjadi sebelum penyamaannya sendiri, jadi juga sebelum semua yang sesudahnya.
+    val milikku = i.id?.let { milik[it] }
     return listOfNotNull(i.akun, i.ke.takeIf { i.jenis == Jenis.PINDAH }).distinct().mapNotNull { akun ->
         val sama = penyamaan(akun).filter {
-            (i.id == null || it.tx != i.id) && tanggal(it.t, zona) == hari &&
-                (i.waktu != PilihanWaktu.DICATAT || it.saat <= t) // yang disamakan sesudah dicatat sudah pasti sesudahnya
+            tanggal(it.t, zona) == hari && (milikku == null || URUTAN_SAMA.compare(it, milikku) < 0) &&
+                // Yang disamakan sesudah dicatat sudah pasti sesudahnya. Dilihat dari nomornya, karena jam HP bisa mundur.
+                (i.waktu != PilihanWaktu.DICATAT || i.id == null || it.id < i.id)
         }
         if (sama.isEmpty()) null else PerluDitanya(akun, sama)
     }
@@ -50,20 +50,25 @@ internal fun IsianCatat.batas(tanya: List<PerluDitanya>): Batas? {
 /** Yang membuat Simpan belum bisa ditekan. */
 internal enum class KurangCatat { NOMINAL, AKUN, URUTAN, BENTROK }
 
-internal fun Catatan.kurangnya(i: IsianCatat, kini: Long, zona: ZoneId): KurangCatat? {
+internal fun Catatan.kurangnya(i: IsianCatat, zona: ZoneId): KurangCatat? {
     if ((nilaiUang(i.nominal) ?: 0) <= 0) return KurangCatat.NOMINAL
     if (i.akun == null || i.jenis == Jenis.PINDAH && (i.ke == null || i.ke == i.akun)) return KurangCatat.AKUN
-    val tanya = perluDitanya(i, kini, zona).ifEmpty { return null }
+    val tanya = perluDitanya(i, zona).ifEmpty { return null }
     val batas = i.batas(tanya) ?: return KurangCatat.URUTAN
     return if (batas.cocok) null else KurangCatat.BENTROK
 }
 
-/** F6.5: kelompok yang terpilih sendiri dari nama tokonya. Null bila Reyhan sudah memilih, sengaja melepas, atau jenisnya tanpa kelompok. */
+/**
+ * F6.5: kelompok yang terpilih sendiri, dari nama tokonya. Transfer yang namanya belum dikenal masuk Transfer ke orang, seperti di desain,
+ * tetapi sebagai tebakan: yang diingat untuk nama itu tetap cuma pilihan Reyhan (F4.5).
+ * Null bila Reyhan sudah memilih, sengaja melepas, atau jenisnya tanpa kelompok.
+ */
 internal fun Catatan.tebakan(i: IsianCatat): Kelompok? {
     if (i.kel != null || !i.jenis.berkelompok || i.lepas == rapi(i.toko)) return null
     val lama = transaksi(i.id)
     // Transaksi lama yang tokonya tidak diganti tetap memakai tebakannya sendiri, seperti di [tebakan] untuk transaksi.
-    return if (lama?.status == Status.SELESAI && lama.jenis.berkelompok && rapi(lama.toko) == rapi(i.toko)) lama.kelTebak else tebak(i.toko)
+    val dariNama = if (lama?.status == Status.SELESAI && lama.jenis == i.jenis && rapi(lama.toko) == rapi(i.toko)) lama.kelTebak else tebak(i.toko)
+    return dariNama ?: Kelompok.ORANG.takeIf { i.jenis == Jenis.TRANSFER }
 }
 
 /** Isian untuk membetulkan [x]. [akun] bisa akun baru yang dipilih di layar Transaksi, dan untuk itu belum ada jawabannya. */
@@ -80,29 +85,29 @@ internal fun Catatan.isianDari(x: Transaksi, akun: Akun, zona: ZoneId): IsianCat
     )
     // Yang dulu sudah dijawab tidak ditanya lagi.
     return i.copy(
-        urutan = perluDitanya(i, x.t, zona).filter { it.akun == x.akun || it.akun == x.ke }
+        urutan = perluDitanya(i, zona).filter { it.akun == x.akun || it.akun == x.ke }
             .map { q -> JawabanUrutan(q.akun, q.sama.lastOrNull { sesudah(x, it) }?.id) },
     )
 }
 
 /** Catatan sesudah [i] disimpan, dan transaksinya. Null bila isiannya belum lengkap. */
-internal fun Catatan.simpan(i: IsianCatat, kini: Long, zona: ZoneId): Pair<Catatan, Transaksi>? {
+internal fun Catatan.simpan(i: IsianCatat, zona: ZoneId): Pair<Catatan, Transaksi>? {
     val lama = transaksi(i.id)
-    if (i.id != null && lama == null || kurangnya(i, kini, zona) != null) return null
+    if (i.id != null && lama == null || kurangnya(i, zona) != null) return null
     val akun = i.akun!!
     val n = nilaiUang(i.nominal)!!
-    val t = i.saatnya(kini)
+    val t = i.t
     val kapan = when (i.waktu) {
         PilihanWaktu.DIAM, PilihanWaktu.DICATAT -> Kapan.BARUSAN
         PilihanWaktu.LUPA -> Kapan.LUPA
         PilihanWaktu.KEMARIN -> Kapan.KEMARIN
         PilihanWaktu.BARUSAN, PilihanWaktu.PASTI -> null
     }
-    val tanya = perluDitanya(i, kini, zona)
+    val tanya = perluDitanya(i, zona)
     val urut = when {
         tanya.isNotEmpty() -> i.batas(tanya)!!.waktuHitung
         lama != null && t == lama.t && kapan == lama.kapan -> lama.urut // waktunya tidak disentuh, jadi jawaban F2.15 tetap berlaku
-        i.waktu == PilihanWaktu.DIAM || i.waktu == PilihanWaktu.BARUSAN -> urutBaru(kini)
+        i.waktu == PilihanWaktu.DIAM || i.waktu == PilihanWaktu.BARUSAN -> urutBaru(t)
         else -> null
     }
     fun isi(x: Transaksi) = x.copy(

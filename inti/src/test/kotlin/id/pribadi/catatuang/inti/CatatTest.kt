@@ -119,6 +119,51 @@ class CatatTest {
         assertFalse("Mengubah yang lain tidak membatalkan jawaban", c.tampilCatat().utama.mati)
     }
 
+    @Test fun `disimpan lewat tengah malam, harinya dan jawabannya tetap`() {
+        val c = kemarin(GOPAY to 150_000).pada(23, 50).samakan(GOPAY, 145_000).pada(23, 59).catat(GOPAY, 5_000).pada(0, 1, tanggal = 28)
+        assertTrue("Yang belum dijawab tetap ditanya", c.tampilCatat().utama.mati)
+        c.jawab(GOPAY, "Sebelum").simpan().cek(GOPAY, 145_000, 0, 5_000)
+        assertEquals(27, tanggal(c.akhir.t, ZONA).dayOfMonth)
+    }
+
+    @Test fun `jam HP mundur, akun baru tetap ditanya`() {
+        val c = kemarin(GOPAY to 100_000, DANA to 100_000).pada(12, 5).samakan(DANA, 90_000).pada(12).catat(GOPAY, 10_000).simpan().pada(12, 10)
+        c.tekan(Aksi.BukaKartu(GOPAY), Aksi.BukaTransaksi(c.idAkhir), Aksi.BukaPilihanAkun, Aksi.PilihAkun(DANA))
+        assertEquals("Sebelum atau sesudah DANA disamakan jam 12.05?", c.tampilCatat().tanya.single().kalimat)
+        c.jawab(DANA, "Sebelum").simpan()
+        assertEquals(90_000L to 0L, c.saldo(DANA) to c.tidakTercatat)
+    }
+
+    @Test fun `menekan waktu yang sudah terpilih tidak memindahkan transaksi lama`() {
+        for (w in listOf(PilihanWaktu.LUPA, PilihanWaktu.KEMARIN)) {
+            val c = Coba().pada(8, tanggal = 18).samakan(GOPAY, 100_000).pada(9, tanggal = 20).catat(GOPAY, 10_000, Aksi.CatatWaktu(w)).simpan().pada(8, tanggal = 25).samakan(GOPAY, 90_000).pada(12)
+            val t = c.akhir.t
+            c.tekan(Aksi.BukaKartu(GOPAY), Aksi.BukaTransaksi(c.k.catatan.tx.single().id), Aksi.Betulkan, Aksi.BukaBaris(BarisCatat.WAKTU), Aksi.CatatWaktu(w)).simpan()
+            c.cek(GOPAY, 90_000, 0, 10_000)
+            assertEquals("$w", t, c.akhir.t)
+        }
+    }
+
+    @Test fun `tanggal yang dipilih sama dengan yang tampil tidak mengubah apa-apa`() {
+        val c = k13().jawab(GOPAY, "Sesudah").simpan().tekan(Aksi.BukaKartu(GOPAY), Aksi.BukaTransaksi(3), Aksi.Betulkan)
+        val dulu = c.k.catatan
+        c.tekan(Aksi.CatatTanggal(jam(12, 4))).simpan()
+        assertEquals(dulu, c.k.catatan)
+        // Disamakan dan dibayar di menit yang sama: detiknya tidak boleh hilang.
+        val d = kemarin(GOPAY to 150_000)
+        d.kini = jam(12, 3) + 20_000
+        d.samakan(GOPAY, 150_000)
+        d.kini = jam(12, 3) + 50_000
+        d.bayar(GOPAY, 5_000).tekan(Aksi.Selesai, Aksi.Betulkan, Aksi.CatatTanggal(jam(12, 3))).simpan().cek(GOPAY, 145_000, 0, 5_000)
+    }
+
+    @Test fun `yang punya sisa saldo tidak ditanya soal penyamaan sesudahnya`() {
+        val c = kemarin(GOPAY to 150_000).bayar(GOPAY, 10_000).tekan(Aksi.KetikSisa("140000"), Aksi.Selesai).pulang().pada(14).samakan(GOPAY, 130_000).pada(15)
+        c.tekan(Aksi.BukaKartu(GOPAY), Aksi.BukaTransaksi(2), Aksi.Betulkan, Aksi.CatatWaktu(PilihanWaktu.LUPA))
+        assertEquals(emptyList<TampilTanya>(), c.tampilCatat().tanya)
+        c.simpan().cek(GOPAY, 130_000, 10_000, 10_000)
+    }
+
     // ---- Pindah dan Masuk
 
     @Test fun `pindah 50 ribu dari GoPay ke DANA`() {
@@ -184,6 +229,16 @@ class CatatTest {
         assertEquals(harus, c.tampilTransaksi().run { kelompokUtama + kelompokLain!! }.map { it.nama })
         c.tekan(Aksi.PilihKelompok(Kelompok.TUNAI), Aksi.Selesai)
         assertEquals(1_000L, c.kelompok(Kelompok.TUNAI))
+    }
+
+    @Test fun `transfer ke nama yang sudah dikenal memakai kelompoknya, dan ORANG yang terisi sendiri tidak diingat`() {
+        val c = kemarin(GOPAY to 150_000).catat(GOPAY, 1_000, Aksi.CatatToko("Warung Bu Sri"), Aksi.CatatKelompok(Kelompok.MAKAN)).simpan()
+        c.catat(GOPAY, 2_000, Aksi.CatatToko("Warung Bu Sri"), Aksi.CatatJenis(Jenis.TRANSFER))
+        assertEquals("Makan", c.tampilCatat().baris.last().nilai)
+        c.simpan().catat(GOPAY, 3_000, Aksi.CatatJenis(Jenis.TRANSFER), Aksi.CatatToko("Budi")).simpan()
+        assertEquals(listOf(3_000L, 3_000L, Kelompok.MAKAN, null), listOf(c.kelompok(Kelompok.MAKAN), c.kelompok(Kelompok.ORANG), c.k.catatan.tebak("Warung Bu Sri"), c.k.catatan.tebak("Budi")))
+        c.tekan(Aksi.BukaKartu(GOPAY), Aksi.BukaTransaksi(c.idAkhir), Aksi.CatatJenis(Jenis.BELANJA))
+        assertEquals("Tebakan untuk transfer tidak terbawa ke Belanja", "boleh dilewati", c.tampilCatat().baris.last().nilai)
     }
 
     @Test fun `transfer langsung masuk Transfer ke orang`() {
@@ -328,7 +383,8 @@ class CatatTest {
         assertEquals("GoPay sekarang $SAMAR", c.tampilBeranda().pesan)
         c.tekan(Aksi.BukaKartu(GOPAY), Aksi.BukaTransaksi(c.idAkhir), Aksi.Betulkan)
         assertEquals(listOf(true, true, true), c.tampilCatat().run { listOf(nominalSamar, adminSamar, mata!!.terpilih) })
-        assertFalse(c.tekan(Aksi.CatatNominal("6000")).tampilCatat().nominalSamar)
+        assertTrue("Yang sudah diganti pun buram lagi sesudah ditinggal; selagi diketik layarnya yang membukanya", c.tekan(Aksi.CatatNominal("6000")).tampilCatat().nominalSamar)
+        assertEquals(listOf(false, false), c.tekan(Aksi.CatatNominal(""), Aksi.CatatAdmin("")).tampilCatat().run { listOf(nominalSamar, adminSamar) })
         assertFalse(c.tekan(Aksi.CatatNominal("5000"), Aksi.Mata).tampilCatat().nominalSamar)
     }
 }

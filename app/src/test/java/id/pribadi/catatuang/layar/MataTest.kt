@@ -113,6 +113,7 @@ class MataTest : PotretLayar() {
     @Test fun `Transaksi Selesai tidak membaca nominal`() = periksaBacaan("transaksi:selesai")
     @Test fun `Rincian akun tidak membaca nominal`() = periksaBacaan("akun")
     @Test fun `Samakan yang tertahan tidak membaca nominal`() = periksaBacaan("samakan:menunggu")
+    @Test fun `Betulkan tidak membaca nominal`() = periksaBacaan("membetulkan 27")
     @Test fun `saldo lama yang dibetulkan tidak dibaca`() = periksaBacaan("samakan:betulkan")
 
     // ---- gambarnya: dua catatan dengan nominal yang jauh berbeda harus tampil sama persis
@@ -122,7 +123,10 @@ class MataTest : PotretLayar() {
 
     private fun Keadaan.kali(n: Long) = copy(
         catatan = catatan.copy(tx = catatan.tx.map { it.copy(n = it.n * n, admin = it.admin * n) }, sama = catatan.sama.map { it.copy(angka = it.angka * n) }),
-        tempat = tempat.copy(sisa = tempat.sisa.toLongOrNull()?.let { "${it * n}" }.orEmpty(), pesan = tempat.pesan.replace(Regex("""\d[\d.]*"""), "7.654.321")),
+        tempat = tempat.copy(
+            catat = tempat.catat?.run { copy(nominal = "${nominal.toLong() * n}", admin = admin.toLongOrNull()?.let { "${it * n}" }.orEmpty()) },
+            sisa = tempat.sisa.toLongOrNull()?.let { "${it * n}" }.orEmpty(), pesan = tempat.pesan.replace(Regex("""\d[\d.]*"""), "7.654.321"),
+        ),
     )
 
     private fun berdua(contoh: String, n: Long = 37, gelap: Boolean = false, sebelum: Keadaan.() -> Keadaan = { this }) {
@@ -174,6 +178,15 @@ class MataTest : PotretLayar() {
     @Test @Config(qualifiers = BERDUA) fun `gambar Transaksi Dibatalkan sama`() = samaPersis("transaksi:batal")
     @Test @Config(qualifiers = BERDUA) fun `gambar Rincian akun sama`() = samaPersis("akun")
     @Test @Config(qualifiers = BERDUA) fun `gambar Samakan yang tertahan sama`() = samaPersis("samakan:menunggu")
+
+    @Test @Config(qualifiers = BERDUA) fun `gambar Betulkan sama`() = samaPersis("membetulkan 27")
+
+    @Test @Config(qualifiers = BERDUA) fun `dari Transaksi ke Betulkan dan kembali tidak membocorkan nominalnya`() {
+        berdua("transaksi:selesai")
+        lakukan(Aksi.Mata); maju(1000)
+        jalan("membuka Betulkan", Aksi.Betulkan, 16, 96, 240, 480)
+        jalan("menutup Betulkan", Aksi.Kembali, 16, 96, 240, 480)
+    }
 
     /** Di antara dua layar pun angka aslinya tidak boleh kelihatan sekejap. */
     private fun jalan(di: String, aksi: Aksi, vararg waktu: Long = longArrayOf(16, 64, 128, 208, 320, 480, 800)) {
@@ -389,6 +402,7 @@ class MataTest : PotretLayar() {
     }
 
     @Test fun `ketukan ulang di tempat mata tidak menghapus transaksi`() = periksaMeleset("transaksi:selesai")
+    @Test fun `ketukan ulang di tempat mata tidak menghapus dari Betulkan`() = periksaMeleset("membetulkan 27")
     @Test fun `ketukan ulang di tempat mata tidak menghapus penyamaan`() = periksaMeleset("samakan:betulkan")
 
     @Test fun `mata di Transaksi tidak pindah tempat waktu Selesai ditekan`() {
@@ -449,6 +463,8 @@ class MataTest : PotretLayar() {
     @Test fun `letak di Rincian akun`() = periksaLetak("akun")
     @Test fun `letak di Samakan`() = periksaLetak("samakan:kurang")
     @Test fun `letak di Samakan di sebelah tombol kembali`() = periksaLetak("samakan:betulkan")
+    @Test fun `letak di Betulkan`() = periksaLetak("membetulkan 27")
+    @Test fun `letak di Betulkan dengan Yakin hapus`() = periksaLetak("membetulkan 27") { jalankan(Aksi.Hapus) }
     @Test fun `letak di Samakan yang tertahan`() = periksaLetak("samakan:menunggu")
 
     @Test fun `stiker Semua saldo tetap di tengah`() {

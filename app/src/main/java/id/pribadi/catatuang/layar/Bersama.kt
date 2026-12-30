@@ -1,6 +1,8 @@
 package id.pribadi.catatuang.layar
 
+import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,19 +10,25 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -33,16 +41,24 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import id.pribadi.catatuang.inti.Aksi
+import id.pribadi.catatuang.inti.Keadaan
+import id.pribadi.catatuang.inti.Layar
 import id.pribadi.catatuang.inti.TampilMenunggu
+import id.pribadi.catatuang.inti.TampilTanya
 import id.pribadi.catatuang.inti.nilaiUang
+import id.pribadi.catatuang.rupa.Adegan
 import id.pribadi.catatuang.rupa.BayanganAlas
 import id.pribadi.catatuang.rupa.GambarIkon
+import id.pribadi.catatuang.rupa.Gaya
 import id.pribadi.catatuang.rupa.Ikon
 import id.pribadi.catatuang.rupa.Ketukan
 import id.pribadi.catatuang.rupa.LEBAR_KANVAS
 import id.pribadi.catatuang.rupa.LocalAdegan
 import id.pribadi.catatuang.rupa.LocalWarna
 import id.pribadi.catatuang.rupa.Masuk
+import id.pribadi.catatuang.rupa.PilPutih
+import id.pribadi.catatuang.rupa.Pilihan
 import id.pribadi.catatuang.rupa.Stiker
 import id.pribadi.catatuang.rupa.Tulisan
 import id.pribadi.catatuang.rupa.TulisanUang
@@ -53,9 +69,12 @@ import id.pribadi.catatuang.rupa.benda
 import id.pribadi.catatuang.rupa.di
 import id.pribadi.catatuang.rupa.huruf
 import id.pribadi.catatuang.rupa.ingatTekan
+import id.pribadi.catatuang.rupa.kenyal
 import id.pribadi.catatuang.rupa.ketuk
 import id.pribadi.catatuang.rupa.pudar
 import id.pribadi.catatuang.rupa.pudarLapis
+import kotlin.math.hypot
+import kotlin.math.max
 
 /**
  * Isian yang isinya selalu ikut catatan. [nilai] dibaca langsung dari keadaan, bukan dari salinan yang sedang disusun: kalau tidak,
@@ -157,5 +176,111 @@ private fun DrawScope.garisKertas(warna: Color) {
 internal fun BoxScope.PesanAir(teks: String, atas: Float) {
     Box(Modifier.di(0f, atas, LEBAR_KANVAS).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, Alignment.TopCenter) {
         Stiker(teks, Modifier.widthIn(max = 380.dp), kunci = "pesan", miring = -2f, apung = true)
+    }
+}
+
+/** "Hapus" atau "Yakin hapus?" di pojok kanan atas. */
+@Composable
+internal fun BoxScope.TombolHapus(teks: String, yakin: Boolean, atas: Float, padaKetuk: (Ketukan) -> Unit) {
+    val adegan = LocalAdegan.current
+    PilPutih(teks, "hapus", Modifier.align(Alignment.TopEnd).padding(top = atas.dp, end = 16.dp), merah = yakin, padaKetuk = padaKetuk)
+    SaatBerganti(yakin) { adegan.denyut("hapus", .86f, .36f, .38f) }
+}
+
+// ---- pilihan di atas air
+
+/** Susunan kesembilan kelompok di layar Catat: kotak 3 x 3, pilihan Reyhan. "Transfer ke orang" jadi dua baris. */
+internal val SUSUNAN_KELOMPOK = listOf(3, 3, 3)
+/** Di halaman transaksi keempat yang utama sudah kelihatan, jadi yang disusun cuma sisanya. */
+internal val SUSUNAN_KELOMPOK_LAIN = listOf(3, 2)
+
+internal class Petak(val x: Float, val y: Float, val lebar: Float)
+
+/** Letak pilihan ke-[i] kalau tiap baris berisi [susunan] tombol yang sama lebar. Selanya 8 dan tinggi tombolnya 46. */
+internal fun petak(i: Int, susunan: List<Int>, lebar: Float): Petak {
+    var kolom = i
+    var baris = 0
+    while (kolom >= susunan[baris]) kolom -= susunan[baris++]
+    val w = (lebar - 8 * (susunan[baris] - 1)) / susunan[baris]
+    return Petak(kolom * (w + 8), baris * 54f, w)
+}
+
+internal val PUTAR_PANAH = CubicBezierEasing(.3f, 1.5f, .5f, 1f)
+
+// ---- pertanyaan sebelum atau sesudah disamakan
+
+private val TANYA = huruf(14f, 600, -.015f, 20f)
+private const val TANYA_TERGULIR = 131f // dua baris dan separuh baris ketiga, supaya kelihatan bisa digulir
+
+// Dikira-kira dari jumlah hurufnya, karena tepi air harus tahu tingginya sebelum tulisannya diukur.
+private fun barisKalimat(q: TampilTanya): Int = q.kalimat.length.let { if (it <= 48) 1 else if (it <= 103) 2 else if (it <= 152) 3 else 4 }
+private fun tinggiKalimat(q: TampilTanya) = 8f + 20f * barisKalimat(q)
+internal fun tinggiTanya(q: TampilTanya) = tinggiKalimat(q) + when (q.pilihan.size) { in 0..3 -> 46f; 4 -> 100f; else -> TANYA_TERGULIR }
+
+/** F2.15 dan aturan 8, bentuknya dari .ragu di layar Periksa. Satu tombol per celah; sampai empat kelihatan semua, lebih dari itu digulir. */
+@Composable
+internal fun Pertanyaan(q: TampilTanya, atas: Float, padaTekan: (Ketukan, Aksi) -> Unit) {
+    val w = LocalWarna.current
+    Column(Modifier.di(16f, atas, 380f)) {
+        Box(Modifier.height(tinggiKalimat(q).dp).padding(start = 6.dp, end = 6.dp, bottom = 6.dp), Alignment.BottomStart) {
+            Tulisan(q.kalimat, TANYA, Modifier.benda(masuk = Masuk.KABUR).semantics { liveRegion = LiveRegionMode.Polite }, baris = barisKalimat(q)) { w.diatas }
+        }
+        if (q.pilihan.size <= 3) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+            q.pilihan.forEach { p -> key(p.aksi) { Pilihan(p.nama, p.terpilih, Modifier.weight(1f), padding = 4f, sebutan = p.sebut) { padaTekan(it, p.aksi) } } }
+        } else {
+            val gulir = q.pilihan.size > 4
+            val daftar = if (gulir) Modifier.height(TANYA_TERGULIR.dp).tepiMemudar(0f, 22f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp) else Modifier
+            Column(daftar, Arrangement.spacedBy(8.dp)) {
+                q.pilihan.chunked(2).forEach { baris ->
+                    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+                        baris.forEach { p ->
+                            // Tulisannya boleh dua baris, misalnya "28 Des 14.20 sampai 29 Des 10.00".
+                            key(p.aksi) { Pilihan(p.nama, p.terpilih, Modifier.weight(1f), padding = 8f, gaya = Gaya.PILIHAN_RAPAT, baris = 2, sebutan = p.sebut, sisa = !gulir) { padaTekan(it, p.aksi) } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---- gerak
+
+private class NilaiLalu<T>(var isi: T)
+
+/** Jalan sekali tiap [nilai] berganti, bukan waktu pertama tampil. */
+@Composable
+internal fun <T> SaatBerganti(nilai: T, lakukan: suspend (dulu: T) -> Unit) {
+    val lalu = remember { NilaiLalu(nilai) }
+    LaunchedEffect(nilai) {
+        val dulu = lalu.isi
+        lalu.isi = nilai
+        if (dulu != nilai) lakukan(dulu)
+    }
+}
+
+/** Tempat nominalnya berangkat, dan sekecil apa dia di sana. */
+internal class AsalNominal(val x: Float, val y: Float, val kecil: Float)
+
+/** Dari baris Rincian akun yang baru saja ditekan, atau null. */
+internal fun asalDariRincian(k: Keadaan, adegan: Adegan): AsalNominal? =
+    if (k.tempat.asal.lastOrNull()?.layar == Layar.AKUN && SystemClock.uptimeMillis() - adegan.sumberPada < 700) AsalNominal(320f, adegan.sumberY, .3f) else null
+
+/** Layarnya baru dibuka dan nominalnya belum ada di layar lama: dia keluar dari [asal]. [redam] = redaman naik turunnya yang paling kecil. */
+@Composable
+internal fun NominalDatang(asal: AsalNominal?, redam: Float = 0f) {
+    val adegan = LocalAdegan.current
+    LaunchedEffect(Unit) {
+        if (asal == null || !adegan.hidup || !adegan.sudahTampil) return@LaunchedEffect
+        withFrameNanos {} // sesudah tata letaknya jadi
+        val b = adegan.cari("nominal")
+        if (b == null || b.pudar.x >= .1f) return@LaunchedEffect
+        val tunda = max(0f, b.pudar.tunda)
+        b.x.x = asal.x - b.cx; b.y.x = asal.y - b.cy
+        val kenyal = kenyal(hypot(b.x.x, b.y.x))
+        b.x.ke(0f, .5f, kenyal, tunda); b.y.ke(0f, .5f, max(kenyal, redam), tunda)
+        b.tekan.x = asal.kecil; b.tekan.ke(1f, .5f, .82f, tunda)
+        b.pudar.ke(1f, .16f, 1f, tunda)
+        adegan.gerakkan(b)
     }
 }
