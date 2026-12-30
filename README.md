@@ -1,40 +1,40 @@
 # Rekapay
 
-Aplikasi Android untuk melihat saldo GoPay, ShopeePay, DANA, BRImo, Livin', dan BYOND di satu layar, lalu membayar QRIS lewat salah satunya.
+An Android app that shows your GoPay, ShopeePay, DANA, BRImo, Livin', and BYOND balances on one screen and lets you pay with QRIS, Indonesia's QR payment standard, through any of them.
 
 <p>
-<img src="gambar/beranda.png" width="24%" alt="Beranda dengan saldo enam akun">
-<img src="gambar/bayar.png" width="24%" alt="Mengetik nominal dan memilih akun untuk membayar QRIS">
-<img src="gambar/selesai.png" width="24%" alt="Menandai pembayaran selesai atau batal">
-<img src="gambar/samakan.png" width="24%" alt="Menyamakan catatan dengan saldo asli">
+<img src="gambar/beranda.png" width="24%" alt="Home screen with six account balances">
+<img src="gambar/bayar.png" width="24%" alt="Typing an amount and picking an account to pay from">
+<img src="gambar/selesai.png" width="24%" alt="Marking a payment as done or cancelled">
+<img src="gambar/samakan.png" width="24%" alt="Correcting a balance to match the real one">
 </p>
 
-Saldo di gambar hanya contoh.
+The balances in these screenshots are made up. The app itself is in Indonesian.
 
-Aplikasi ini dibuat untuk dipakai sendiri, supaya mengecek saldo tidak perlu membuka enam aplikasi satu per satu. Angkanya hasil hitungan: kamu mengisi saldo awal tiap akun, lalu Rekapay menguranginya setiap kali kamu membayar. Karena saldo asli di bank tidak bisa dibaca, catatannya bisa meleset. Kalau itu terjadi, ketik saldo yang benar di halaman akunnya dan selisihnya ikut tercatat.
+This is a personal project, built so that checking six balances doesn't mean opening six apps. Rekapay can't read your real balances, so it keeps its own count: you enter a starting balance for each account, and it subtracts every payment you make. If the count drifts, type the real balance on the account's page and Rekapay records the difference.
 
-## Cara pakai
+## How to use it
 
-1. Isi saldo awal. Akun yang belum sempat diisi boleh dilewati.
-2. Tekan Bayar QRIS, ketik nominalnya, lalu pilih akunnya.
-3. Bayar seperti biasa di aplikasi yang terbuka.
-4. Kembali ke Rekapay dan tekan Selesai, atau Batalkan kalau tidak jadi bayar.
+1. Enter your starting balances. You can skip an account and fill it in later.
+2. Tap Bayar QRIS (Pay QRIS), type the amount, and pick an account.
+3. Pay as usual in the app that opens.
+4. Go back to Rekapay and tap Selesai (Done), or Batalkan (Cancel) if you didn't pay.
 
-Saldonya baru berkurang setelah Selesai ditekan. Kalau layarmu bisa dilihat orang lain, tekan tombol mata untuk memburamkan nominal.
+The balance only changes after you tap Selesai. If someone can see your screen, tap the eye button to blur the amounts.
 
-## Yang belum bisa
+## What it can't do yet
 
-Uang masuk, transfer, dan isi ulang belum bisa dicatat, jadi sesudahnya saldo akun itu perlu disamakan dulu. Rencananya, bukti transaksi cukup dibagikan ke Rekapay, dan setelah itu baru dibuat rekap pengeluaran bulanan.
+Rekapay doesn't record incoming money, transfers, or top ups, so you have to correct the balance yourself after one. The plan is to let you share a receipt to Rekapay instead, and to add a monthly spending summary after that.
 
-## Data
+## Your data
 
-Rekapay tidak punya izin internet, jadi semua catatan tinggal di HP. PIN, kata sandi, dan OTP tidak pernah diminta.
+Rekapay has no internet permission, so your records stay on your phone. It never asks for a PIN, password, or OTP.
 
-Catatannya tidak dicadangkan. Kalau aplikasinya dihapus, semua catatan ikut hilang.
+There is no backup. If you uninstall the app, your records are gone.
 
-## Compile sendiri
+## Build it yourself
 
-Kamu butuh JDK 21 dan Android SDK 37. Untuk memasangnya, HP harus arm64 dengan Android 13 ke atas.
+You need JDK 21 and Android SDK 37. The app runs on arm64 phones with Android 13 or newer.
 
 ```
 git clone https://github.com/akhmadreyhan/rekapay.git
@@ -42,10 +42,10 @@ cd rekapay
 ./gradlew :app:assembleDebug
 ```
 
-Hasilnya ada di `app/build/outputs/apk/debug`. Untuk menjalankan semua tes:
+The APK ends up in `app/build/outputs/apk/debug`. To run all the tests:
 
 ```
 ./gradlew :inti:test :app:testDebugUnitTest
 ```
 
-Rekapay ditulis dengan Kotlin dan Jetpack Compose. Folder `inti` berisi hitungan saldo dan bisa dites tanpa Android, sedangkan `app` berisi tampilannya.
+Rekapay is written in Kotlin with Jetpack Compose. The `inti` folder has the balance calculations and can be tested without Android. The `app` folder has the interface.
