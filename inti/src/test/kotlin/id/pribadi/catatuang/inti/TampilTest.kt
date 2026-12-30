@@ -29,13 +29,23 @@ class TampilTest {
     private fun JsonElement?.teks() = this?.jsonPrimitive?.contentOrNull
     private fun akun(e: JsonElement?) = e.teks()?.let { id -> Akun.entries.single { it.id == id } }
     private fun kel(e: JsonElement?) = e.teks()?.let { Kelompok.valueOf(it.uppercase()) }
+    /** Di desain "barusan" selalu berarti belum disentuh, dan yang ditanyakan cuma penyamaan terakhir di hari itu. */
+    private fun isianCatat(p: JsonObject, sama: List<List<JsonElement>>): IsianCatat {
+        val urutan = p.getValue("urutan").jsonObject
+        return IsianCatat(
+            p["id"]?.jsonPrimitive?.longOrNull, p["n"].teks().orEmpty(), p["toko"].teks().orEmpty(), p["admin"].teks().orEmpty(), Jenis.valueOf(p["jenis"].teks()!!.uppercase()), akun(p["akun"]), akun(p["ke"]),
+            when (p["kapan"].teks()) { "barusan" -> PilihanWaktu.DIAM; "lupa" -> PilihanWaktu.LUPA; "kemarin" -> PilihanWaktu.KEMARIN; else -> PilihanWaktu.PASTI },
+            p.getValue("t").jsonPrimitive.long, urutan.map { (a, j) -> JawabanUrutan(Akun.entries.single { it.id == a }, if (j.teks() == "sesudah") sama.filter { it[1].teks() == a }.maxBy { it[2].jsonPrimitive.long }[0].jsonPrimitive.long else null) },
+            kel(p["kel"]), null, Status.valueOf(p["status"].teks()!!.uppercase()), p["buka"].teks()?.let { BarisCatat.valueOf(if (it == "kel") "KELOMPOK" else it.uppercase()) },
+        )
+    }
 
     private fun keadaan(o: JsonObject): Keadaan {
         val t = o.getValue("tempat").jsonObject
         fun ya(k: String) = t.getValue(k).jsonPrimitive.boolean
         fun teks(k: String) = t[k].teks().orEmpty()
         val aku = o.getValue("aku").jsonObject.let { Aku(it["nama"].teks().orEmpty(), it["umur"]?.jsonPrimitive?.intOrNull, it["kerja"].teks().orEmpty()) }
-        val layar = Layar.valueOf(teks("layar").uppercase())
+        val layar = Layar.valueOf(teks("layar").uppercase().replace("PERIKSA", "CATAT"))
         return Keadaan(
             Catatan(
                 nomor = o.getValue("seq").jsonPrimitive.long,
@@ -54,6 +64,7 @@ class TampilTest {
                 nominal = teks("nominal"), angka = teks("angka"), sisa = teks("sisa"), langkah = Langkah.entries[t.getValue("langkah").jsonPrimitive.int],
                 kartu = if (ya("ubah")) aku else null, tulisKerja = ya("tulis"), mengetikToko = ya("ketik"), pilihAkun = ya("pilihAkun"), semuaKelompok = ya("semuaKel"),
                 yakin = ya("yakin"), takAda = akun(t["gagal"]), pesan = teks("pesan"), sapaKe = t.getValue("sapaKe").jsonPrimitive.int,
+                catat = t["catat"]?.jsonObject?.let { p -> isianCatat(p, o.getValue("sama").jsonArray.map { it.jsonArray }) },
             ),
         )
     }
@@ -79,7 +90,7 @@ class TampilTest {
         Layar.TRANSAKSI -> Tampil.transaksi(k, kini, ZONA)!!.run {
             mapOf("status" to status.nama, "nominal" to nominal, "toko" to toko, "saran" to saran.map { listOf(it.nama, it.kelompok) }, "sisa" to sisa?.let { listOf(it, ketSisa) },
                 "waktu" to labelWaktu?.let { listOf(it, waktu, ketWaktu) }, "akun" to akun.nama, "saldo" to listOf(saldoDulu, saldo), "pilihAkun" to pilihanAkun?.pil(),
-                "kelompok" to if (adaKelompok) mapOf("ket" to ketKelompok, "utama" to kelompokUtama.pil(), "lain" to kelompokLain?.pil(), "semua" to listOf(semua.nama, semua.terpilih)) else null,
+                "kelompok" to if (adaKelompok) mapOf("ket" to ketKelompok, "utama" to kelompokUtama.pil(), "lain" to kelompokLain?.also { assertEquals("Tarik tunai", it.last().nama) }?.dropLast(1)?.pil(), "semua" to listOf(semua.nama, semua.terpilih)) else null,
                 "tombol" to listOf(kiri.nama, utama.label, utama.mati), "hapus" to hapus)
         }
         Layar.AKUN -> Tampil.akun(k, kini, ZONA).run {
@@ -95,12 +106,19 @@ class TampilTest {
                 "kerja" to listOf(kerja, sebutKerja, tulisKerja), "pilihan" to pilihanKerja.pil(), "kiri" to listOf(kiri.label, sebutKiri, kiri.mati), "utama" to listOf(utama.label, utama.mati),
                 "ikon" to if (utama.mati) null else if (utamaTerakhir) "centang" else "panah")
         }
+        Layar.CATAT -> Tampil.catat(k, kini, ZONA)!!.run {
+            // Desainnya belum mengenal Tarik tunai (PRD 1.6). Letaknya paling belakang.
+            fun TampilBarisCatat.pilihannya() = pilihan?.also { if (baris == BarisCatat.KELOMPOK) assertEquals("Tarik tunai", it.last().nama) }?.let { if (baris == BarisCatat.KELOMPOK) it.dropLast(1) else it }?.pil()
+            mapOf("judul" to judul, "nominal" to nominal, "nama" to labelNama?.let { listOf(it, toko) }, "admin" to admin, "jenis" to jenis.pil(),
+                "baris" to baris.map { listOf(it.label, it.nilai, it.kosong, it.pilihannya(), it.adaTanggal) }, "tanya" to tanya.map { q -> listOf(q.kalimat, q.pilihan.map { listOf(it.nama, it.terpilih, it.sebut) }) },
+                "utama" to listOf(utama.label, utama.mati), "hapus" to hapus)
+        }
         Layar.HALO -> emptyMap()
     }
 
-    @Test fun `semua kalimat layar tahap 1 sama dengan desain`() {
+    @Test fun `semua kalimat layar tahap 1 dan Catat sendiri sama dengan desain`() {
         val semua = sumber.getValue("keadaan").jsonArray.map { it.jsonObject }
-        assertEquals(157, semua.size)
+        assertEquals(216, semua.size)
         val beda = semua.flatMap { o ->
             val nama = o["nama"].teks()
             val dapat = j(isi(keadaan(o), o.getValue("kini").jsonPrimitive.long)).jsonObject
@@ -144,11 +162,11 @@ class TampilTest {
         assertEquals("01.30" to "03.30", Kalender(t, ZONA).pukul(t) to Kalender(t, java.time.ZoneId.of("Asia/Jayapura")).pukul(t))
     }
 
-    @Test fun `tahap 1 tidak menyebut bukti`() {
+    @Test fun `belum menyebut bukti yang dibagikan`() {
         val c = Coba().samakan(BSI, 375_000).tekan(Aksi.BukaKartu(BSI))
         assertEquals("Belum ada transaksi. Nanti muncul di sini\nsesudah kamu bayar.", c.tampilAkun().sepi)
         c.pulang().bayar(BSI, 5_000).tekan(Aksi.Selesai)
-        assertEquals("Dibayar Hari ini, 08.00", c.tampilTransaksi().sebutWaktu)
+        assertEquals("Dibayar Hari ini, 08.00, betulkan waktu dan jenisnya", c.tampilTransaksi().sebutWaktu)
     }
 
     @Test fun `F1_2 akun belum diisi bukan nol dan tetap bisa dipakai membayar`() {

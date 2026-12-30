@@ -28,7 +28,7 @@ enum class Status(val nama: String) {
     @SerialName("dibatalkan") DIBATALKAN("Dibatalkan"),
 }
 
-/** Tahap 1 hanya membuat BELANJA. Yang lain sudah dihitung dengan benar untuk tahap 2. */
+/** Bayar QRIS selalu [BELANJA]. Yang lain dari Catat sendiri (F6.3). */
 @Serializable
 enum class Jenis {
     @SerialName("belanja") BELANJA,
@@ -47,19 +47,23 @@ enum class Kelompok(val nama: String) {
     @SerialName("hiburan") HIBURAN("Hiburan"),
     @SerialName("kesehatan") KESEHATAN("Kesehatan"),
     @SerialName("orang") ORANG("Transfer ke orang"),
+    /** Uangnya dihitung keluar waktu ditarik; belanja dengan uang kertasnya tidak dicatat lagi (aturan 11). */
+    @SerialName("tunai") TUNAI("Tarik tunai"),
     @SerialName("admin") ADMIN("Biaya admin"),
     @SerialName("belum") BELUM("Belum dikelompokkan");
 
     companion object {
         /** F2.13: yang langsung terlihat, lalu yang muncul sesudah Semua ditekan. Biaya admin tidak pernah ditawarkan. */
         val UTAMA = listOf(MAKAN, TRANSPORT, BELANJA, LAINNYA)
-        val LAIN = listOf(TAGIHAN, HIBURAN, KESEHATAN, ORANG)
+        val LAIN = listOf(TAGIHAN, HIBURAN, KESEHATAN, ORANG, TUNAI)
     }
 }
 
-/** Waktu yang tidak pasti (tahap 2). Disimpan di transaksi supaya app tetap tahu jamnya bukan jam sebenarnya. */
+/** Waktu yang tidak pasti (aturan 8). Disimpan di transaksi, supaya app masih bisa bertanya kalau akunnya diganti belakangan. */
 @Serializable
 enum class Kapan {
+    /** "barusan" yang tidak disentuh (F6.7). [Transaksi.t] adalah jam dicatatnya, dan kejadiannya tidak mungkin sesudah itu. */
+    @SerialName("barusan") BARUSAN,
     @SerialName("lupa") LUPA,
     @SerialName("kemarin") KEMARIN,
 }
@@ -87,7 +91,7 @@ abstract class JagaYangLain<T : Any>(asli: KSerializer<T>) : JsonTransformingSer
 
 /**
  * [t] adalah jam app pembayaran dibuka: dipakai untuk jam yang tampil dan bulannya (aturan 3 dan 9), tidak pernah diubah.
- * [urut] adalah waktu hitung bila berbeda dari [t]: jawaban F2.15 (waktu hitung penyamaan yang tepat mendahuluinya), atau jam HP sedang mundur.
+ * [urut] adalah waktu hitung bila berbeda dari [t]: jawaban F2.15 dan aturan 8 (lihat [waktuHitung]), atau jam HP sedang mundur.
  * [lepas] adalah nama toko (sudah dirapikan) yang kelompoknya sengaja dilepas Reyhan, jadi tebakan untuk toko itu tidak boleh mengisinya lagi.
  */
 @KeepGeneratedSerializer

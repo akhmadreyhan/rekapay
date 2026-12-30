@@ -147,6 +147,9 @@ class UrutanAcakTest {
             Aksi.Tuts("5"), Aksi.Tuts("000"), Aksi.HapusAngka, Aksi.BayarLewat(akun, Akun.entries.toSet() - Akun.BSI), Aksi.AppGagalDibuka(id), Aksi.GagalSimpan(id.takeIf { r.nextBoolean() }), Aksi.KetikNominal(uang), Aksi.NominalDitinggal,
             Aksi.KetikToko(listOf("", "ko", "Kopi Pojok ").random(r)), Aksi.PilihSaran("Kopi Tuku"), Aksi.KetikSisa(uang), Aksi.IsianDisentuh, Aksi.BukaPilihanAkun, Aksi.PilihAkun(akun), Aksi.BukaSemuaKelompok, Aksi.PilihKelompok(Kelompok.UTAMA.random(r)),
             Aksi.Selesai, Aksi.JawabTanya(id.takeIf { r.nextBoolean() }), Aksi.Batalkan, Aksi.BalikStatus, Aksi.Hapus, Aksi.KeSamakan, Aksi.BukaPenyamaan(id), Aksi.Samakan, Aksi.LewatiAkun,
+            Aksi.KeCatat, Aksi.Betulkan, Aksi.CatatNominal(uang), Aksi.CatatAdmin(uang), Aksi.CatatToko(listOf("", "ko", "Kopi Pojok ").random(r)), Aksi.CatatJenis(Jenis.entries.random(r)), Aksi.BukaBaris(BarisCatat.entries.random(r)),
+            Aksi.CatatAkun(akun), Aksi.CatatKe(akun), Aksi.CatatWaktu(PilihanWaktu.entries.random(r)), Aksi.CatatTanggal(jam(12, tanggal = 1 + r.nextInt(31))), Aksi.CatatKelompok((Kelompok.UTAMA + Kelompok.LAIN).random(r)),
+            Aksi.CatatUrutan(akun, id.takeIf { r.nextBoolean() }), Aksi.CatatStatus, Aksi.SimpanCatatan,
         ).random(r)
     }
 
@@ -189,5 +192,6 @@ class UrutanAcakTest {
         Layar.TRANSAKSI -> { c.tampilTransaksi(); Unit }
         Layar.AKUN -> { c.tampilAkun(); Unit }
         Layar.SAMAKAN -> { c.tampilSamakan(); Unit }
+        Layar.CATAT -> { c.tampilCatat(); Unit }
     }
 }

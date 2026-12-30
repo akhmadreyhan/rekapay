@@ -18,13 +18,13 @@ class AkunTest {
 
     @Test fun `semua akun ada di urutan kartu`() = assertEquals(Akun.entries.toSet(), Akun.URUTAN_KARTU.toSet())
 
-    /** Nama-nama ini tertulis di berkas Reyhan. Menggantinya membuat catatan lama tidak terbaca (T8). */
+    /** Nama-nama ini tertulis di berkas Reyhan. Menambah boleh; menggantinya membuat catatan lama tidak terbaca (T8). */
     @Test fun `nama di berkas tidak berubah`() {
         assertEquals("""["gopay","shopee","dana","brimo","livin","bsi"]""", Json.encodeToString(Akun.entries.toList()))
         assertEquals("""["menunggu","selesai","dibatalkan"]""", Json.encodeToString(Status.entries.toList()))
         assertEquals("""["belanja","transfer","pindah","masuk"]""", Json.encodeToString(Jenis.entries.toList()))
-        assertEquals("""["makan","transport","belanja","lainnya","tagihan","hiburan","kesehatan","orang","admin","belum"]""", Json.encodeToString(Kelompok.entries.toList()))
-        assertEquals("""["lupa","kemarin"]""", Json.encodeToString(Kapan.entries.toList()))
+        assertEquals("""["makan","transport","belanja","lainnya","tagihan","hiburan","kesehatan","orang","tunai","admin","belum"]""", Json.encodeToString(Kelompok.entries.toList()))
+        assertEquals("""["barusan","lupa","kemarin"]""", Json.encodeToString(Kapan.entries.toList()))
         assertEquals("""["nama","umur","kerja"]""", Json.encodeToString(Langkah.entries.toList()))
     }
 }

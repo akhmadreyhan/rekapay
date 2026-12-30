@@ -46,7 +46,7 @@ class Kendali(
     fun jalankan(aksi: Aksi) {
         val lama = keadaan
         segarkanJam()
-        val hasil = Perilaku.jalankan(lama, aksi, kini)
+        val hasil = Perilaku.jalankan(lama, aksi, kini, zona)
         keadaan = hasil.keadaan
         jaga.sesudah(lama, keadaan, jamSentuh())
         if (hasil.efek.isNotEmpty()) padaEfek(hasil.efek)

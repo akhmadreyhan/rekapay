@@ -53,7 +53,7 @@ data class TampilBayar(
 
 data class TampilSaran(val nama: String, val kelompok: String, val aksi: Aksi) : Rahasia()
 
-/** Pertanyaan F2.15. Menekan satu pilihan langsung menyelesaikan transaksinya. */
+/** Pertanyaan sebelum atau sesudah disamakan. Di Transaksi (F2.15) satu tekan langsung menyelesaikannya; di Catat (aturan 8) jawabannya masih bisa diganti. */
 data class TampilTanya(val kalimat: String, val pilihan: List<Pilihan>) : Rahasia()
 
 data class TampilTransaksi(
@@ -65,7 +65,7 @@ data class TampilTransaksi(
     /** Isian "Sisa saldo sekarang", hanya selagi Menunggu. */
     val sisa: String?,
     val ketSisa: String,
-    /** "Dibayar" atau "Dibuka" beserta waktunya, hanya bila bukan Menunggu. Di tahap 1 tidak bisa ditekan. */
+    /** "Dibayar" atau "Dibuka" beserta waktunya, hanya bila bukan Menunggu. Menekannya membuka layar Catat ([Aksi.Betulkan]). */
     val labelWaktu: String?,
     val waktu: String,
     val ketWaktu: String,
@@ -141,6 +141,48 @@ data class TampilSamakan(
     val utama: Tombol,
     val bisaDilewati: Boolean,
     val hapus: String?,
+    val mata: Pilihan?,
+) : Rahasia()
+
+/**
+ * Satu baris di atas air di layar Catat. [pilihan] ada bila barisnya terbuka, dan [aksi] membuka atau menutupnya. Baris Status tidak punya
+ * pilihan: [aksi]nya langsung membolak-balik.
+ */
+data class TampilBarisCatat(
+    val baris: BarisCatat?,
+    val label: String,
+    val nilai: String,
+    /** Belum diisi, digambar redup. */
+    val kosong: Boolean,
+    /** Untuk titik warnanya. */
+    val akun: Akun?,
+    val pilihan: List<Pilihan>?,
+    /** Selagi terbuka, di belakang [pilihan] ada "Tanggal" yang membuka pemilih tanggal dan jam milik Android ([Aksi.CatatTanggal]). */
+    val adaTanggal: Boolean,
+    val sebut: String,
+    val aksi: Aksi,
+) : Rahasia()
+
+data class TampilCatat(
+    val judul: String,
+    /** Isi isian nominal; kosong berarti "0" pudar. */
+    val nominal: String,
+    /** Nominal lama yang belum diganti ikut disembunyikan tombol mata, selama isiannya tidak sedang dipegang. */
+    val nominalSamar: Boolean,
+    /** "Toko", "Ke siapa", atau "Dari siapa". Kosong untuk Pindah, yang tidak punya nama. */
+    val labelNama: String?,
+    val toko: String,
+    /** Kosong (null) untuk Masuk, yang tidak punya biaya admin. */
+    val admin: String?,
+    val adminSamar: Boolean,
+    val jenis: List<Pilihan>,
+    val baris: List<TampilBarisCatat>,
+    /** Hanya selagi tidak ada baris yang terbuka. Untuk Pindah bisa dua. */
+    val tanya: List<TampilTanya>,
+    val utama: Tombol,
+    /** "Hapus" atau "Yakin hapus?", hanya waktu membetulkan catatan lama. */
+    val hapus: String?,
+    /** Hanya waktu membetulkan: di catatan baru, satu-satunya nominal adalah yang sedang diketik. */
     val mata: Pilihan?,
 ) : Rahasia()
 
@@ -340,7 +382,7 @@ object Tampil {
                 lewat -> (if (x.admin > 0) "admin ${k.uang(x.admin)}" else "sebelum disamakan") + ", saldo tetap"
                 else -> if (x.admin > 0) "ditambah biaya admin ${k.uang(x.admin)}" else ""
             },
-            sebutWaktu = if (labelWaktu == null) "" else "$labelWaktu $waktu",
+            sebutWaktu = if (labelWaktu == null) "" else "$labelWaktu $waktu, betulkan waktu dan jenisnya",
             akun = x.akun,
             saldoDulu = if (menunggu && saldo != null && (sisa != null || nanti != null)) k.uang(saldo) else null,
             saldo = when {
@@ -364,7 +406,7 @@ object Tampil {
                 if (t.semuaKelompok) "Tutup" else if (kelompok in Kelompok.LAIN) kelompok.nama else "Semua",
                 terpilih = !t.semuaKelompok && kelompok in Kelompok.LAIN, Aksi.BukaSemuaKelompok,
             ),
-            tanya = if (menunggu && t.bertanya) tanya(c, x, w) else null,
+            tanya = if (menunggu && t.bertanya) c.disamakanSesudah(x).ifEmpty { null }?.let { sama -> tanya(x.akun, sama, w, null) { Aksi.JawabTanya(it) } } else null,
             kiri = if (menunggu) Pilihan("Batalkan", false, Aksi.Batalkan) else Pilihan(if (batal) "Jadi Selesai" else "Jadi Dibatalkan", false, Aksi.BalikStatus),
             utama = when {
                 !menunggu -> Tombol("Beres")
@@ -378,7 +420,7 @@ object Tampil {
         )
     }
 
-    private fun jamnya(x: Transaksi, w: Kalender) = if (x.kapan != null) "lupa jam" else w.pukul(x.t)
+    private fun jamnya(x: Transaksi, w: Kalender) = if (x.kapan == Kapan.LUPA || x.kapan == Kapan.KEMARIN) "lupa jam" else w.pukul(x.t)
 
     private fun hapus(t: Tempat) = if (t.yakin) "Yakin hapus?" else "Hapus"
 
@@ -391,22 +433,24 @@ object Tampil {
             .take(3).map { TampilSaran(it, (c.tebak(it) ?: Kelompok.BELUM).nama, Aksi.PilihSaran(it)) }.toList()
     }
 
-    /** Satu penyamaan: dua tombol. Dua: tiga tombol. Lebih: satu tombol per celah, celah tengahnya diberi jam. */
-    private fun tanya(c: Catatan, x: Transaksi, w: Kalender): TampilTanya? {
-        val sama = c.disamakanSesudah(x).ifEmpty { return null }
-        val akun = x.akun.nama
+    /**
+     * Satu penyamaan: dua tombol. Dua: tiga tombol. Lebih: satu tombol per celah, celah tengahnya diberi jam.
+     * [aksi] menerima nomor penyamaan yang tepat mendahului transaksinya, atau null bila sebelum yang pertama.
+     */
+    private fun tanya(milik: Akun, sama: List<Penyamaan>, w: Kalender, jawaban: JawabanUrutan?, aksi: (Long?) -> Aksi): TampilTanya {
+        val akun = milik.nama
+        fun pilihan(nama: String, sesudah: Long?, sebut: String) = Pilihan(nama, jawaban != null && jawaban.sesudah == sesudah, aksi(sesudah), sebut)
         val hariIni = sama.all { w.hariLalu(it.t) == 0 }
         fun sebut(s: Penyamaan) = (if (hariIni) "" else w.kecil(s.t) + " ") + "jam " + w.pukul(s.t)
         val jam = if (hariIni) "jam " + rangkai(sama.map { w.pukul(it.t) }) else rangkai(sama.map(::sebut))
         val tengah = sama.zipWithNext { a, b ->
             fun saat(s: Penyamaan) = (if (hariIni) "" else w.kecil(s.t) + " ") + w.pukul(s.t)
             val nama = if (sama.size == 2) "Di antaranya" else saat(a) + " sampai " + if (w.hariLalu(a.t) == w.hariLalu(b.t)) w.pukul(b.t) else saat(b)
-            Pilihan(nama, false, Aksi.JawabTanya(a.id), "Sesudah ${sebut(a)}, sebelum ${sebut(b)}")
+            pilihan(nama, a.id, "Sesudah $akun disamakan ${sebut(a)}, sebelum ${sebut(b)}")
         }
         return TampilTanya(
             "Sebelum atau sesudah $akun disamakan $jam?",
-            listOf(Pilihan("Sebelum", false, Aksi.JawabTanya(null), "Sebelum $akun disamakan")) + tengah +
-                Pilihan("Sesudah", false, Aksi.JawabTanya(sama.last().id), "Sesudah $akun disamakan"),
+            listOf(pilihan("Sebelum", null, "Sebelum $akun disamakan")) + tengah + pilihan("Sesudah", sama.last().id, "Sesudah $akun disamakan"),
         )
     }
 
@@ -542,6 +586,68 @@ object Tampil {
             hapus = if (lama != null && c.bolehDihapus(lama)) hapus(t) else null,
             // Mengisi saldo awal: yang ada di layar cuma yang sedang diketik.
             mata = if (awal && lama == null && menunggu.isEmpty()) null else mata(k),
+        )
+    }
+
+    // Catat
+
+    private val NAMA_JENIS = listOf(Jenis.BELANJA to "Belanja", Jenis.TRANSFER to "Transfer", Jenis.PINDAH to "Pindah", Jenis.MASUK to "Masuk")
+
+    /** Null bila isiannya tidak ada. */
+    fun catat(k: Keadaan, kini: Long, zona: ZoneId): TampilCatat? {
+        val i = k.tempat.catat ?: return null
+        val c = k.catatan
+        val w = Kalender(kini, zona)
+        val lama = c.transaksi(i.id)
+        val pindah = i.jenis == Jenis.PINDAH
+        val kurang = c.kurangnya(i, kini, zona)
+        val kelompok = i.kel ?: c.tebakan(i)
+        // Yang belum terisi terbuka sendiri, jadi mencatat cukup nominal, akun, lalu Simpan.
+        val buka = i.buka ?: if (i.akun == null) BarisCatat.AKUN else if (pindah && i.ke == null) BarisCatat.KE else null
+
+        fun baris(b: BarisCatat, label: String, nilai: String?, kosong: String, pilihan: List<Pilihan>, akun: Akun? = null) = TampilBarisCatat(
+            b, label, nilai ?: kosong, nilai == null, akun, pilihan.takeIf { buka == b }, adaTanggal = b == BarisCatat.WAKTU && buka == b,
+            sebut = "$label, ${nilai ?: kosong}", aksi = Aksi.BukaBaris(b),
+        )
+        fun waktu(nama: String, p: PilihanWaktu) = Pilihan(nama, i.waktu == p || p == PilihanWaktu.BARUSAN && i.waktu == PilihanWaktu.DIAM, Aksi.CatatWaktu(p))
+        val teksWaktu = when (i.waktu) {
+            PilihanWaktu.DIAM, PilihanWaktu.BARUSAN -> "barusan"
+            PilihanWaktu.LUPA -> w.kecil(i.t) + ", lupa jamnya"
+            PilihanWaktu.KEMARIN -> w.kecil(i.t)
+            PilihanWaktu.PASTI, PilihanWaktu.DICATAT -> w.harinya(i.t) + ", " + w.pukul(i.t)
+        }
+        val labelAkun = when (i.jenis) { Jenis.BELANJA -> "Lewat"; Jenis.TRANSFER, Jenis.PINDAH -> "Dari akun"; Jenis.MASUK -> "Masuk ke" }
+        return TampilCatat(
+            judul = if (i.id == null) "Catat sendiri" else "Betulkan",
+            nominal = tampilUang(i.nominal),
+            nominalSamar = k.samar && lama != null && nilaiUang(i.nominal) == lama.n,
+            labelNama = when (i.jenis) { Jenis.BELANJA -> "Toko"; Jenis.TRANSFER -> "Ke siapa"; Jenis.MASUK -> "Dari siapa"; Jenis.PINDAH -> null },
+            toko = i.toko,
+            admin = if (i.jenis == Jenis.MASUK) null else tampilUang(i.admin),
+            adminSamar = k.samar && lama != null && lama.admin > 0 && nilaiUang(i.admin) == lama.admin,
+            jenis = NAMA_JENIS.map { (j, nama) -> Pilihan(nama, j == i.jenis, Aksi.CatatJenis(j)) },
+            baris = listOfNotNull(
+                if (lama?.status != Status.DIBATALKAN) null
+                else TampilBarisCatat(null, "Status", "${i.status.nama}, ganti", false, null, null, false, "Status ${i.status.nama}, ganti", Aksi.CatatStatus),
+                baris(BarisCatat.AKUN, labelAkun, i.akun?.nama, "pilih dulu", Akun.URUTAN_KARTU.map { Pilihan(it.nama, it == i.akun, Aksi.CatatAkun(it)) }, i.akun),
+                if (!pindah) null
+                else baris(BarisCatat.KE, "Ke akun", i.ke?.nama, "pilih dulu", (Akun.URUTAN_KARTU - listOfNotNull(i.akun).toSet()).map { Pilihan(it.nama, it == i.ke, Aksi.CatatKe(it)) }, i.ke),
+                baris(BarisCatat.WAKTU, "Waktu", teksWaktu, "", listOf(waktu("Barusan", PilihanWaktu.BARUSAN), waktu("Lupa jam", PilihanWaktu.LUPA), waktu("Kemarin", PilihanWaktu.KEMARIN))),
+                if (!i.jenis.berkelompok) null
+                else baris(BarisCatat.KELOMPOK, "Kelompok", kelompok?.nama, "boleh dilewati", (Kelompok.UTAMA + Kelompok.LAIN).map { Pilihan(it.nama, it == kelompok, Aksi.CatatKelompok(it)) }),
+            ),
+            tanya = if (buka != null) emptyList() else c.perluDitanya(i, kini, zona).map { q ->
+                tanya(q.akun, q.sama, w, i.urutan.firstOrNull { it.akun == q.akun }) { Aksi.CatatUrutan(q.akun, it) }
+            },
+            utama = when (kurang) {
+                null -> Tombol("Simpan")
+                KurangCatat.NOMINAL -> Tombol("Isi nominalnya dulu", mati = true)
+                KurangCatat.AKUN -> Tombol("Pilih akunnya dulu", mati = true)
+                KurangCatat.URUTAN -> Tombol("Sebelum atau sesudah?", mati = true)
+                KurangCatat.BENTROK -> Tombol("Jawabannya nggak cocok", mati = true)
+            },
+            hapus = if (lama == null) null else hapus(k.tempat),
+            mata = if (lama == null) null else mata(k),
         )
     }
 

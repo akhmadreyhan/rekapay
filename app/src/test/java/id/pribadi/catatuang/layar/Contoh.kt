@@ -4,8 +4,11 @@ import id.pribadi.catatuang.Kendali
 import id.pribadi.catatuang.inti.Aksi
 import id.pribadi.catatuang.inti.Aku
 import id.pribadi.catatuang.inti.Akun
+import id.pribadi.catatuang.inti.BarisCatat
 import id.pribadi.catatuang.inti.Catatan
 import id.pribadi.catatuang.inti.Efek
+import id.pribadi.catatuang.inti.IsianCatat
+import id.pribadi.catatuang.inti.JawabanUrutan
 import id.pribadi.catatuang.inti.Jenis
 import id.pribadi.catatuang.inti.Keadaan
 import id.pribadi.catatuang.inti.Kelompok
@@ -13,6 +16,7 @@ import id.pribadi.catatuang.inti.Kenalan
 import id.pribadi.catatuang.inti.Langkah
 import id.pribadi.catatuang.inti.Layar
 import id.pribadi.catatuang.inti.Penyamaan
+import id.pribadi.catatuang.inti.PilihanWaktu
 import id.pribadi.catatuang.inti.Status
 import id.pribadi.catatuang.inti.Tempat
 import id.pribadi.catatuang.inti.Transaksi
@@ -61,13 +65,23 @@ object Contoh {
     private fun JsonElement?.teks() = this?.jsonPrimitive?.contentOrNull
     private fun akun(e: JsonElement?) = e.teks()?.let { id -> Akun.entries.single { it.id == id } }
     private fun kel(e: JsonElement?) = e.teks()?.let { Kelompok.valueOf(it.uppercase()) }
+    /** Di desain "barusan" selalu berarti belum disentuh, dan yang ditanyakan cuma penyamaan terakhir di hari itu. */
+    private fun isianCatat(p: JsonObject, sama: List<List<JsonElement>>): IsianCatat {
+        val urutan = p.getValue("urutan").jsonObject
+        return IsianCatat(
+            p["id"]?.jsonPrimitive?.longOrNull, p["n"].teks().orEmpty(), p["toko"].teks().orEmpty(), p["admin"].teks().orEmpty(), Jenis.valueOf(p["jenis"].teks()!!.uppercase()), akun(p["akun"]), akun(p["ke"]),
+            when (p["kapan"].teks()) { "barusan" -> PilihanWaktu.DIAM; "lupa" -> PilihanWaktu.LUPA; "kemarin" -> PilihanWaktu.KEMARIN; else -> PilihanWaktu.PASTI },
+            p.getValue("t").jsonPrimitive.long, urutan.map { (a, j) -> JawabanUrutan(Akun.entries.single { it.id == a }, if (j.teks() == "sesudah") sama.filter { it[1].teks() == a }.maxBy { it[2].jsonPrimitive.long }[0].jsonPrimitive.long else null) },
+            kel(p["kel"]), null, Status.valueOf(p["status"].teks()!!.uppercase()), p["buka"].teks()?.let { BarisCatat.valueOf(if (it == "kel") "KELOMPOK" else it.uppercase()) },
+        )
+    }
 
     private fun keadaan(o: JsonObject): Keadaan {
         val t = o.getValue("tempat").jsonObject
         fun ya(k: String) = t.getValue(k).jsonPrimitive.boolean
         fun teks(k: String) = t[k].teks().orEmpty()
         val aku = o.getValue("aku").jsonObject.let { Aku(it["nama"].teks().orEmpty(), it["umur"]?.jsonPrimitive?.intOrNull, it["kerja"].teks().orEmpty()) }
-        val layar = Layar.valueOf(teks("layar").uppercase())
+        val layar = Layar.valueOf(teks("layar").uppercase().replace("PERIKSA", "CATAT"))
         return Keadaan(
             Catatan(
                 nomor = o.getValue("seq").jsonPrimitive.long,
@@ -86,6 +100,7 @@ object Contoh {
                 nominal = teks("nominal"), angka = teks("angka"), sisa = teks("sisa"), langkah = Langkah.entries[t.getValue("langkah").jsonPrimitive.int],
                 kartu = if (ya("ubah")) aku else null, tulisKerja = ya("tulis"), mengetikToko = ya("ketik"), pilihAkun = ya("pilihAkun"), semuaKelompok = ya("semuaKel"),
                 yakin = ya("yakin"), takAda = akun(t["gagal"]), pesan = teks("pesan"), sapaKe = t.getValue("sapaKe").jsonPrimitive.int,
+                catat = t["catat"]?.jsonObject?.let { p -> isianCatat(p, o.getValue("sama").jsonArray.map { it.jsonArray }) },
             ),
         )
     }

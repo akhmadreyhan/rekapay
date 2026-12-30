@@ -27,7 +27,7 @@ class Coba(var k: Keadaan = Perilaku.mulai(HasilBaca.Ada(Simpanan(kenalan = Kena
 
     fun tekan(vararg aksi: Aksi) = apply {
         aksi.forEach { a ->
-            val h = Perilaku.jalankan(k, a, kini)
+            val h = Perilaku.jalankan(k, a, kini, ZONA)
             k = h.keadaan
             efek = h.efek
             h.efek.filterIsInstance<Efek.Simpan>().lastOrNull()?.let { berkas = it.isi }
@@ -53,6 +53,20 @@ class Coba(var k: Keadaan = Perilaku.mulai(HasilBaca.Ada(Simpanan(kenalan = Kena
         assertEquals(Layar.TRANSAKSI, k.layar)
     }
 
+    /** Dari Beranda: layar Catat dengan nominal dan akunnya, belum disimpan. */
+    fun catat(akun: Akun?, nominal: Long, vararg lain: Aksi) = apply {
+        tekan(Aksi.KeCatat, Aksi.CatatNominal(nominal.toString()))
+        if (akun != null) tekan(Aksi.CatatAkun(akun))
+        tekan(*lain)
+        assertEquals(Layar.CATAT, k.layar)
+    }
+
+    fun simpan() = apply {
+        assertEquals("Simpan", tampilCatat().utama.label)
+        tekan(Aksi.SimpanCatatan)
+        assertEquals("Isiannya dibuang sesudah disimpan", null, k.tempat.catat)
+    }
+
     fun buka(id: Long) = tekan(Aksi.BukaTransaksi(id))
     val idAkhir get() = k.catatan.nomor
 
@@ -65,6 +79,11 @@ class Coba(var k: Keadaan = Perilaku.mulai(HasilBaca.Ada(Simpanan(kenalan = Kena
     fun tampilTransaksi() = Tampil.transaksi(k, kini, ZONA)!!
     fun tampilAkun() = Tampil.akun(k, kini, ZONA)
     fun tampilSamakan() = Tampil.samakan(k, kini, ZONA)
+
+    fun tampilCatat() = Tampil.catat(k, kini, ZONA)!!
+
+    /** Jawab aturan 8 untuk pertanyaan yang menyebut [akun]. */
+    fun jawab(akun: Akun, nama: String) = tekan(tampilCatat().tanya.single { " ${akun.nama} " in it.kalimat }.pilihan.single { it.nama == nama }.aksi)
 
     /** Jawab F2.15 dengan menekan tombol yang tulisannya [nama]. */
     fun jawab(nama: String) = tekan(tampilTransaksi().tanya!!.pilihan.single { it.nama == nama }.aksi)

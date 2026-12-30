@@ -153,6 +153,23 @@ class PenyimpananTest {
         assertTrue(isi == ada().isi)
     }
 
+    /** Berkas dari app 1.1 (tahap 1), ditulis selagi app-nya di belakang di layar Transaksi. Tidak boleh diubah. */
+    @Test fun `berkas app 1_1 terbaca utuh dan bisa langsung dipakai mencatat`() {
+        folder.mkdirs()
+        utama.writeText(
+            """{"versi":1,"catatan":{"nomor":4,"tx":[{"id":3,"t":1798340400000,"akun":"gopay","n":10000,"jenis":"belanja","status":"selesai","toko":"Kopi","ke":null,"admin":0,"kel":"makan","kelTebak":null,"lepas":null,"urut":null,"kapan":null,"ref":[]},{"id":4,"t":1798344000000,"akun":"dana","n":5000,"jenis":"belanja","status":"menunggu","toko":"","ke":null,"admin":0,"kel":null,"kelTebak":null,"lepas":null,"urut":null,"kapan":null,"ref":[]}],"sama":[{"id":1,"akun":"gopay","t":1798333200000,"angka":150000,"tx":null,"urut":null},{"id":2,"akun":"dana","t":1798333260000,"angka":80000,"tx":null,"urut":null}],"ingat":{"kopi":"makan"}},"aku":{"nama":"Rara","umur":25,"kerja":"PNS"},"kenalan":{"selesai":true,"langkah":null},"tempat":{"layar":"transaksi","asal":[{"layar":"beranda","akun":"gopay","txId":null,"berurut":null}],"akun":"gopay","txId":4,"samaId":null,"berurut":null,"nominal":"","angka":"","sisa":"","nominalTx":null,"langkah":"nama","kartu":null,"tulisKerja":false,"mengetikToko":false,"tokoDiubah":false,"pilihAkun":false,"semuaKelompok":false,"bertanya":false,"yakin":false,"angkaDiketik":false,"takAda":null,"gagalSimpan":false,"pesan":"","sapaKe":3,"ditinggal":1798344060000},"samar":true}""",
+        )
+        val k = Perilaku.mulai(baca(), lanjutkan = true)
+        assertEquals("Layar terakhirnya ikut pulih", Layar.TRANSAKSI to 4L, k.layar to k.tempat.txId)
+        assertEquals(listOf(140_000L, 80_000L, 10_000L), listOf(k.catatan.saldo(GOPAY), k.catatan.saldo(DANA), k.catatan.keluar().total))
+        val c = Coba(k).pada(12).tekan(Aksi.Batalkan).pulang().catat(DANA, 5_000, Aksi.CatatToko("kopi"), Aksi.CatatWaktu(PilihanWaktu.BARUSAN)).simpan()
+        simpan(Penyimpanan(folder), c)
+        val isi = ada().isi
+        assertEquals(listOf(140_000L, 75_000L, 15_000L), listOf(isi.catatan.saldo(GOPAY), isi.catatan.saldo(DANA), isi.catatan.keluar().kelompok.getValue(Kelompok.MAKAN).jumlah))
+        assertEquals("Transaksi lamanya tidak berubah sedikit pun", k.catatan.tx.first(), isi.catatan.tx.first())
+        assertTrue(isi.samar)
+    }
+
     @Test fun `field yang tidak dikenal ikut ditulis lagi`() {
         folder.mkdirs()
         utama.writeText(
@@ -194,7 +211,7 @@ class PenyimpananTest {
         c.k = c.k.copy(aku = Aku("Rara", 31, "PNS"))
         val semua = listOf(
             c.k, c.k.catatan, c.k.catatan.tx, c.k.catatan.sama, c.k.aku, c.k.tempat, c.k.simpanan(), Kenalan(lain = JsonObject(mapOf("x" to JsonPrimitive("Rara")))), HasilBaca.Ada(c.k.simpanan()),
-            Hasil(c.k, listOf(Efek.Simpan(c.k.simpanan()))), Aksi.KetikNama("Rara"), Aksi.KetikSisa("977333"), Aksi.PutarRoda(31),
+            Hasil(c.k, listOf(Efek.Simpan(c.k.simpanan()))), Aksi.KetikNama("Rara"), Aksi.KetikSisa("977333"), Aksi.PutarRoda(31), Aksi.CatatNominal("977333"), Aksi.CatatToko("Rahasia"), IsianCatat(nominal = "977333", toko = "Rahasia"),
             c.tampilBeranda(), c.tampilTransaksi(), c.tampilTransaksi().kelompokUtama, c.tampilAkun(), c.tampilSamakan(), Tampil.bayar(c.k), Tampil.kenalan(c.k),
         ).joinToString()
         for (bocor in listOf("987654", "987.654", "10321", "10.321", "977333", "Rahasia", "Rara", "31", "PNS")) assertFalse(bocor, bocor in semua)
